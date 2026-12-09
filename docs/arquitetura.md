@@ -920,7 +920,7 @@ A ideia é rodar o sistema novo **em paralelo** à OlaClick, assumindo um canal 
 ### Fase 0 — Fundação (1 a 2 semanas)
 - Solicitar **já** o cadastro na **99Food Open Platform** (Apêndice B), que é o marketplace prioritário. O cadastro no **iFood Developer** (Apêndice A) pode ser pedido junto, sem pressa.
 - Solicitar o número na **WhatsApp Cloud API** (verificação da empresa no Meta Business).
-- Emitir o certificado digital e-CNPJ A1 (útil para baixar NF de compra pela chave e, no futuro, para NFC-e).
+- Certificado digital e-CNPJ A1: **opcional enquanto a empresa for MEI**. Sem ele, as notas de compra entram pelo XML; com ele, o sistema baixa as notas sozinho pela chave. Passa a ser necessário só se houver NFC-e no futuro.
 - Contratar VPS, instalar Coolify, domínio, Cloudflare, backups.
 - Criar o monorepo, CI, esquema inicial do banco (organização, loja, usuários, catálogo).
 - Design system da marca (`packages/ui`) e protótipo visual das telas principais para aprovação antes de construir.
