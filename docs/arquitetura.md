@@ -15,6 +15,7 @@ Este documento une os quatro pilares (WhatsApp/atendimento, cardápio + PDV + KD
 | Banco | **PostgreSQL** | Transações fortes (estoque PEPS e financeiro não podem ficar "meio gravados"), JSON para guardar payloads do iFood, gratuito. |
 | Filas | **Redis + BullMQ** | Agenda o polling do iFood a cada 30 s, faz retentativas automáticas e evita processar o mesmo evento duas vezes. |
 | WhatsApp | **Chatwoot + WhatsApp Cloud API (oficial)**, **sem Evolution API** | O Chatwoot já conecta direto na API Oficial da Meta. O Evolution API só faz sentido para números não oficiais (Baileys). Uma peça a menos para manter. |
+| Atendimento automático | **Agente de IA próprio, treinável pelo dono**, dentro do Core (seção 1.7.1) | Responde dúvidas e monta o pedido usando o cardápio real do sistema; o dono ensina tom de voz, respostas e regras numa tela simples; passa a conversa para um humano quando precisa. |
 | Typebot / n8n | **Opcionais, fora do MVP** | O fluxo inicial (boas-vindas, link do cardápio, status do pedido) é simples e fica melhor no nosso código. n8n pode entrar depois para automações periféricas, nunca no caminho crítico do pedido. |
 | Firefly III / ERPNext | **Não rodar; usar como referência de modelagem** | São sistemas grandes e genéricos. O seu financeiro precisa nascer ligado ao pedido, ao estoque PEPS e às taxas por canal, o que é mais simples de construir no núcleo. |
 | Banco, maquininha, impressora, fiscal | **Adaptadores genéricos** (seção 1.9) | Nada fica amarrado a um fornecedor; vários modelos convivem e cada loja escolhe os seus. |
@@ -122,6 +123,7 @@ orders         pedido único multicanal, máquina de estados, histórico
 kitchen        tickets por praça, KDS, fila de impressão
 delivery       zonas e taxas, motoboys, entregas, acerto do motoboy
 channels/      adaptadores: ifood, whatsapp(chatwoot), cardapio, balcao (e futuros marketplaces)
+assistant      agente de IA do WhatsApp: treino (tom, respostas, regras, exemplos), ferramentas, passagem para humano
 inventory      insumos, fichas técnicas, NF de compra, lotes PEPS, perdas, inventário
 finance        contas, regras de taxas, lançamentos, recebíveis, conciliação, DRE
 fiscal         NFC-e (se aplicável), certificados
@@ -191,7 +193,90 @@ Cada pedido de entrega pode sair com o **motoboy próprio**, o **iFood Entrega**
   3. Se a conversa está "no bot" (fora do horário de pico humano, primeira mensagem etc.), o Core responde via API do Chatwoot com boas-vindas e **link personalizado do cardápio** (já identificando o cliente pelo telefone).
   4. Atendente humano pode assumir a qualquer momento; dentro da conversa, o *Dashboard App* abre o PDV com o cliente já preenchido para lançar o pedido.
   5. Mudanças de status do pedido geram mensagens automáticas enviadas **pelo Chatwoot**, para o histórico ficar num lugar só. O cliente recebe só três: **recebido**, **está chegando** e **entregue** (ou **pronto para retirar**). A saída para entrega é controle interno e não gera mensagem (ver 1.11).
-- **Custos da Meta:** mensagens respondendo ao cliente dentro da janela de 24 h são gratuitas; mensagens iniciadas pela loja usam *templates* aprovados e são cobradas por mensagem (utilidade é barata, marketing é mais caro). Status de pedido logo após o cliente pedir normalmente cai na janela gratuita.
+- **Custos da Meta (tabela do Brasil em vigor desde 01/10/2026, cobrança em R$):**
+  - **Serviço** (resposta dentro da janela de 24 h aberta pelo cliente): as **primeiras 1.000 mensagens por mês por número são grátis**; a partir da 1.001ª, cerca de **R$ 0,035 por mensagem enviada**.
+  - **Utilidade** (template de status do pedido): cerca de **R$ 0,035**; desde 01/10/2026 é cobrada **também dentro da janela**.
+  - **Marketing** (promoção, campanha): cerca de **R$ 0,32 por mensagem**.
+  - Mensagens recebidas do cliente não são cobradas. Conversa iniciada por anúncio "clique para WhatsApp" fica grátis por até 7 dias.
+  - É obrigatório ter **forma de pagamento cadastrada** na Meta (Billing Hub); sem ela, as mensagens de serviço param de sair depois das 1.000 grátis.
+  - Consequência para o desenho: a cobrança é **por mensagem enviada**, então o agente responde em **uma mensagem por vez, curta**, e manda o link do cardápio para o cliente montar o pedido em vez de trocar dezenas de mensagens.
+  - Fonte: [preços da Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing). Valores mudam a cada trimestre (jan, abr, jul, out); o sistema guarda a tabela em `fee_rules` para o financeiro.
+
+### 1.7.1 Agente de IA treinável no WhatsApp
+
+**O que ele faz:** atende 24 h no número oficial, tira dúvidas (horário, bairros e taxa, ingredientes, adicionais, promoções do dia), sugere itens, monta o carrinho e manda o **link de checkout já preenchido** (pagamento e endereço são confirmados no cardápio digital, nunca "de boca" no chat). Também responde "cadê meu pedido?" com o status real.
+
+**O que ele não faz (regra da Meta e nossa):** desde 15/01/2026 a Meta proíbe assistentes de IA de uso geral na API do WhatsApp. Um atendente que só fala do negócio (cardápio, pedidos, entregas) é permitido. O agente recusa assuntos fora da lanchonete e nunca inventa preço, prazo ou promoção: tudo vem das ferramentas do Core.
+
+**Onde roda:** módulo `assistant` dentro do Core (mesmo servidor, sem serviço novo). O "cérebro" é um modelo de linguagem via API (proposta: Claude, da Anthropic), pago por uso.
+
+```mermaid
+flowchart LR
+  CL[Cliente] --> META[WhatsApp Cloud API] --> CW[Chatwoot]
+  CW -- webhook message_created --> CORE[Core: inbound_events + fila]
+  CORE --> AG[assistant: agente de IA]
+  AG -- ferramentas --> CAT[Cardápio, taxas, horários, pedidos]
+  AG -- resposta --> CW
+  AG -- passa para humano --> EQ[Atendente no Chatwoot + aviso no app do dono]
+```
+
+**Como o dono treina (tela "Atendente IA" no app do dono):** não é programação nem "treinar modelo" do zero; o dono escreve e corrige, e o agente passa a seguir.
+
+| Aba | O que o dono preenche | Exemplo |
+|---|---|---|
+| **Jeito de falar** | tom, emojis sim/não, como cumprimenta e se despede, palavras que usa ou evita | "Simpático e direto, chama de 'meu amigo', no máximo 1 emoji" |
+| **Respostas prontas** | perguntas frequentes e a resposta oficial | "Aceita cartão na entrega? → Sim, a maquininha vai com o motoboy" |
+| **Regras** | o que pode e o que não pode | "Nunca dá desconto por conta própria"; "Reclamou de pedido errado, chama um humano" |
+| **Promoções do dia** | texto livre com validade | "Combo 4 itens R$ 19,90 só hoje" |
+| **Exemplos de conversa** | conversas boas para imitar | o dono marca uma conversa real como "assim que eu quero" |
+| **Corrigir resposta** | em qualquer conversa, o dono toca na resposta do agente e escreve a certa | a correção vira exemplo e o agente não repete o erro |
+| **Testar** | simulador de chat antes de publicar | o dono conversa com o agente como se fosse cliente |
+
+- Cardápio, preços, adicionais, disponibilidade (item esgotado), bairros e horários **não são treinados**: o agente consulta o sistema na hora, então mudou no cardápio, mudou no atendimento.
+- Cada publicação gera uma **versão** do treino; dá para voltar para a anterior com um toque.
+- O dono vê no painel: conversas resolvidas só pela IA, passadas para humano, pedidos que vieram do agente e custo do mês.
+
+**Ferramentas do agente** (funções do Core que ele pode chamar):
+
+| Ferramenta | O que faz |
+|---|---|
+| `buscar_cardapio` | itens, adicionais, preço do canal e disponibilidade agora |
+| `consultar_entrega` | bairro/CEP → atende? taxa? tempo estimado? |
+| `loja_aberta` | horário e pausas (loja lotada, cozinha parada) |
+| `montar_carrinho` | cria o carrinho e devolve o link de checkout com o cliente já identificado |
+| `status_pedido` | status real do último pedido (respeitando a regra: "saiu para entrega" só quando o motoboy está chegando) |
+| `historico_cliente` | o que o cliente costuma pedir ("vai o de sempre?") |
+| `passar_para_humano` | transfere a conversa (abaixo) |
+
+**Passagem para humano:**
+1. **Quando:** o cliente pede ("quero falar com alguém"); reclamação ou problema com pedido ou pagamento; pedido fora do padrão (evento, encomenda grande); o agente não tem certeza ou não resolveu em 2 tentativas; cliente irritado. O dono pode acrescentar gatilhos nas Regras.
+2. **Como:** o agente avisa o cliente ("vou chamar a equipe, já te respondem"), abre a conversa no Chatwoot para a equipe "Atendimento", com etiqueta do motivo e um **resumo de 2 linhas** em nota privada. O app do dono e o PDV recebem aviso.
+3. **Enquanto o humano atende**, o agente fica **mudo naquela conversa**. Ele volta quando o atendente resolve a conversa no Chatwoot ou aperta "devolver para o agente".
+4. **Fora do horário**, se não há ninguém, o agente avisa que a equipe responde na abertura e deixa a conversa marcada como pendente.
+
+**Custos mensais estimados (ilustrativo: 1.000 conversas/mês, ~4 respostas por conversa, ~600 pedidos):**
+
+| Item | Estimativa |
+|---|---|
+| Mensagens de serviço da Meta | ~4.000 enviadas − 1.000 grátis = 3.000 × R$ 0,035 ≈ **R$ 105** |
+| Status do pedido (3 templates por pedido) | 1.800 × R$ 0,035 ≈ **R$ 63** |
+| IA com Claude Haiku 5.5 (mais barato) | **≈ R$ 15 a 40** |
+| IA com Claude Sonnet 5.5 (mais esperto) | **≈ R$ 150 a 300** |
+| Chatwoot | **R$ 0** (versão comunitária no mesmo servidor) |
+
+O custo da IA depende de quanto texto o agente lê por conversa; o cache de prompt barateia o "treino" que se repete em toda mensagem. O sistema registra o custo real por conversa, para o dono comparar com os pedidos que saíram do agente e escolher o modelo.
+
+**Por que não usar o agente pronto do Chatwoot (Captain) ou o da Meta (Business Agent):** o Captain é pago por atendente e por créditos e aprende com artigos e PDFs, mas não enxerga cardápio, taxas e pedidos em tempo real; o Meta Business Agent cobra por token além da mensagem e também não conversa com o nosso Core. O agente próprio usa as mesmas regras do sistema (preço do canal, esgotado, área de entrega) e o pedido cai direto no KDS. Trocar o modelo de IA no futuro mexe só no módulo `assistant`.
+
+### 1.7.2 O que precisa para ligar o número oficial
+
+1. **Portfólio empresarial na Meta** (business.facebook.com) com o CNPJ do MEI e **verificação da empresa** (documento do CNPJ e um site ou domínio).
+2. **Número de telefone** para a API: um chip novo ou o número atual. Para manter o número atual, a Meta tem o modo "coexistência" (app WhatsApp Business no celular junto com a API); confirmar na configuração se o número e o Chatwoot aceitam.
+3. **Nome de exibição** aprovado pela Meta ("Seu Alves Lanches").
+4. **App na Meta for Developers** com o produto WhatsApp, um **usuário do sistema** com token permanente e o webhook apontando para o Chatwoot.
+5. **Forma de pagamento** no Billing Hub da Meta.
+6. **Templates aprovados**: pedido recebido, está chegando, entregue ou pronto para retirar, e um para retomar contato depois de 24 h.
+7. **Chave da API de IA** (conta paga por uso), guardada em `integration_credentials`.
 
 ### 1.8 Modo offline da loja
 
@@ -782,6 +867,10 @@ Receita bruta (por canal: iFood | Cardápio | WhatsApp | Balcão)
 | `loyalty_ledger`, `coupons`, `campaigns`, `campaign_sends` | cashback (créditos e usos), cupons, campanhas automáticas e envios |
 | `reviews` | order_id, nota, comentário, canal, respondido_por |
 | `user_invites` | celular, função, token, expira_em, aceito_em |
+| `assistant_versions` | id, store_id, versão, tom_de_voz, regras, promoções, modelo_ia, publicado_por, publicado_em, ativo |
+| `assistant_knowledge` | id, store_id, tipo (resposta_pronta, exemplo, correção), pergunta, resposta, origem (conversa), ativo |
+| `assistant_conversations` | id, store_id, customer_id, chatwoot_conversation_id, modo (agente, humano, pausado), versão_usada, tokens_entrada, tokens_saída, custo_ia, mensagens_enviadas, order_id (se virou pedido) |
+| `assistant_handoffs` | id, conversation_id, motivo (pedido_cliente, reclamação, incerteza, fora_padrão, regra_dono), resumo, assumido_por, assumido_em, devolvido_em |
 | `sync_cursors` | provedor, store_id, cursor, atualizado_em |
 | `fiscal_documents` | id, order_id, tipo (NFC-e), chave, status, xml, danfe_url, protocolo |
 | `audit_log` | quem, o quê, quando, antes/depois (para cancelamentos, descontos, ajustes de estoque) |
@@ -867,6 +956,7 @@ A ideia é rodar o sistema novo **em paralelo** à OlaClick, assumindo um canal 
 ### Fase 2 — Cardápio próprio + WhatsApp (3 semanas)
 - Novo cardápio digital ligado ao Core (pedido entra direto no KDS) com Pix dinâmico.
 - Chatwoot + WhatsApp Cloud API, resposta automática com link do cardápio, mensagens de status.
+- Agente de IA treinável (seção 1.7.1): tela de treino no app do dono, simulador, ferramentas do cardápio e passagem para humano. Liga primeiro só fora do horário de pico, depois o dia todo.
 - Dashboard App no Chatwoot para o atendente lançar pedidos.
 - Página de acompanhamento do pedido para o cliente e avaliação depois da entrega.
 - **Marco:** pedidos de WhatsApp e cardápio saem da OlaClick para o sistema novo.
