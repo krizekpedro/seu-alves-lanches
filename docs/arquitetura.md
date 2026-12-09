@@ -1,8 +1,8 @@
 # Seu Alves — Plano Arquitetural do Sistema Unificado de Delivery
 
-> Versão 0.6 · 27/11/2026 · Documento de desenho (ainda sem código de aplicação)
+> Versão 0.7 · 09/12/2026 · Documento de desenho (ainda sem código de aplicação)
 
-Este documento une os quatro pilares (WhatsApp/atendimento, cardápio + PDV + KDS, iFood e financeiro) em um único sistema próprio, já considerando as respostas do questionário inicial. Onde algo ainda depende de uma informação sua, está marcado com **⚠ A confirmar**.
+Este documento une os quatro pilares (WhatsApp/atendimento, cardápio + PDV + KDS, marketplaces como 99Food e iFood, e financeiro) em um único sistema próprio, já considerando as respostas do questionário inicial. Onde algo ainda depende de uma informação sua, está marcado com **⚠ A confirmar**.
 
 ---
 
@@ -13,7 +13,8 @@ Este documento une os quatro pilares (WhatsApp/atendimento, cardápio + PDV + KD
 | Linguagem | **TypeScript em tudo** (backend, workers, telas) | Você desenvolve sozinho com IA: uma linguagem só, um tipo de erro, código compartilhado entre API e telas. É a linguagem em que as IAs geram código mais confiável. |
 | Formato do backend | **Monólito modular** + 1 processo de workers | Microsserviços dariam trabalho de operação sem ganho no seu volume. Os módulos ficam separados por pastas e contratos, então dá para extrair um serviço no futuro se precisar. |
 | Banco | **PostgreSQL** | Transações fortes (estoque PEPS e financeiro não podem ficar "meio gravados"), JSON para guardar payloads do iFood, gratuito. |
-| Filas | **Redis + BullMQ** | Agenda o polling do iFood a cada 30 s, faz retentativas automáticas e evita processar o mesmo evento duas vezes. |
+| Filas | **Redis + BullMQ** | Processa os eventos dos marketplaces (webhook da 99Food, polling do iFood a cada 30 s), faz retentativas automáticas e evita processar o mesmo evento duas vezes. |
+| Marketplaces | **Adaptadores por canal, 99Food primeiro**, iFood depois (seção 1.6) | A 99Food é o marketplace prioritário da loja. Todo marketplace entra pelo mesmo contrato, então cozinha, estoque e financeiro não sabem de qual app veio o pedido. |
 | WhatsApp | **Chatwoot + WhatsApp Cloud API (oficial)**, **sem Evolution API** | O Chatwoot já conecta direto na API Oficial da Meta. O Evolution API só faz sentido para números não oficiais (Baileys). Uma peça a menos para manter. |
 | Typebot / n8n | **Opcionais, fora do MVP** | O fluxo inicial (boas-vindas, link do cardápio, status do pedido) é simples e fica melhor no nosso código. n8n pode entrar depois para automações periféricas, nunca no caminho crítico do pedido. |
 | Firefly III / ERPNext | **Não rodar; usar como referência de modelagem** | São sistemas grandes e genéricos. O seu financeiro precisa nascer ligado ao pedido, ao estoque PEPS e às taxas por canal, o que é mais simples de construir no núcleo. |
@@ -35,7 +36,7 @@ Este documento une os quatro pilares (WhatsApp/atendimento, cardápio + PDV + KD
 | **Chatwoot** | Pronto (Docker) | Caixa de entrada multi-atendente do WhatsApp, histórico, etiquetas, transbordo humano. Embute a nossa tela de "lançar pedido" via *Dashboard App* (iframe dentro da conversa). |
 | **WhatsApp Cloud API** | Serviço da Meta | Número oficial. Conectado ao Chatwoot. |
 | **Core Delivery (API)** | **Nosso** | Catálogo, clientes unificados, pedidos de todos os canais, máquina de estados, KDS em tempo real, impressão, entregas, estoque, financeiro. |
-| **Workers** | **Nosso** | Polling iFood (30 s), acknowledgment, sincronização de status, envio de mensagens, conciliação bancária, importação de NF, cálculo de CMV. |
+| **Workers** | **Nosso** | Eventos dos marketplaces (webhook 99Food, polling iFood 30 s), acknowledgment, sincronização de status, envio de mensagens, conciliação bancária, importação de NF, cálculo de CMV. |
 | **Web App (Admin + PDV + KDS)** | **Nosso** (PWA) | Telas internas. Funciona offline no balcão e na cozinha. |
 | **Cardápio Digital** | **Nosso** | Evolução do `index.html` atual: carrinho, checkout, Pix online, pedido entra direto no sistema (sem depender do `wa.me`). |
 | **Hub da Loja (agente local)** | **Nosso** | Programa leve num mini PC na loja: ponte de impressão térmica (ESC/POS), retransmissor local do KDS e fila offline. |
@@ -47,8 +48,8 @@ Este documento une os quatro pilares (WhatsApp/atendimento, cardápio + PDV + KD
 
 Três formas de comunicação, cada uma com um uso claro:
 
-1. **REST síncrono** (HTTP/JSON): telas → Core; Core → APIs externas (iFood, Chatwoot, Pix, emissor fiscal).
-2. **Webhooks de entrada**: Chatwoot, provedor Pix, emissor fiscal e (opcionalmente) iFood chamam `POST /webhooks/<origem>`. Regra de ouro: **gravar o payload cru na tabela `inbound_events`, responder 200 em milissegundos e processar depois na fila.** Assim nada se perde se algo falhar no processamento, e eventos repetidos são ignorados pela chave de idempotência.
+1. **REST síncrono** (HTTP/JSON): telas → Core; Core → APIs externas (99Food, iFood, Chatwoot, Pix, emissor fiscal).
+2. **Webhooks de entrada**: 99Food, Chatwoot, provedor Pix, emissor fiscal e (opcionalmente) iFood chamam `POST /webhooks/<origem>`. Regra de ouro: **gravar o payload cru na tabela `inbound_events`, responder 200 em milissegundos e processar depois na fila.** Assim nada se perde se algo falhar no processamento, e eventos repetidos são ignorados pela chave de idempotência.
 3. **Filas + eventos internos** (BullMQ): quando o Core grava um pedido, grava na mesma transação um registro em `outbox_events` (padrão *Transactional Outbox*). Um despachante publica esses eventos na fila e cada consumidor reage: KDS (WebSocket), impressão, financeiro, mensagem ao cliente, baixa de estoque. Se um consumidor falhar, ele tenta de novo sem afetar os outros.
 
 Tempo real para as telas: **WebSocket** (Socket.IO) do Core para PDV/KDS, e do Hub da Loja para o KDS quando estiver offline.
@@ -60,12 +61,13 @@ flowchart LR
   subgraph Clientes
     C1[Cliente WhatsApp]
     C2[Cliente Cardápio Web]
-    C3[Cliente iFood]
+    C3[Cliente 99Food / iFood]
     C4[Cliente Balcão]
   end
 
   subgraph Externos
     META[WhatsApp Cloud API]
+    N99[99Food Open Platform]
     IFOOD[iFood Merchant API]
     PIX[API Pix / Banco]
     OF[Open Finance - extrato]
@@ -94,7 +96,10 @@ flowchart LR
   API -- mensagens --> CW
   CW -. Dashboard App .-> WEB
   C2 --> CARD --> API
+  C3 --> N99
   C3 --> IFOOD
+  N99 -- webhook pedidos --> API
+  API -- confirmar/pronto/cardápio --> N99
   WK -- polling 30s + ack --> IFOOD
   API -- confirmar/despachar --> IFOOD
   API <--> PIX
@@ -121,7 +126,8 @@ customers      cliente unificado (telefone, iFood, e-mail), endereços, deduplic
 orders         pedido único multicanal, máquina de estados, histórico
 kitchen        tickets por praça, KDS, fila de impressão
 delivery       zonas e taxas, motoboys, entregas, acerto do motoboy
-channels/      adaptadores: ifood, whatsapp(chatwoot), cardapio, balcao (e futuros marketplaces)
+channels/      canais próprios: whatsapp(chatwoot), cardapio, balcao
+marketplaces/  contrato único + adaptadores: food99, ifood, opendelivery (Keeta e outros)
 inventory      insumos, fichas técnicas, NF de compra, lotes PEPS, perdas, inventário
 finance        contas, regras de taxas, lançamentos, recebíveis, conciliação, DRE
 fiscal         NFC-e (se aplicável), certificados
@@ -129,7 +135,7 @@ identity       organizações, lojas, usuários, permissões
 integration    inbound_events, outbox, credenciais, cursores de sincronização
 ```
 
-Cada canal é um **adaptador** que traduz o formato externo para o pedido interno. Adicionar 99Food, Rappi ou Keeta no futuro é escrever um adaptador novo, sem mexer em cozinha ou financeiro.
+Cada canal é um **adaptador** que traduz o formato externo para o pedido interno. Os marketplaces seguem o contrato da seção 1.6: adicionar Keeta, Rappi ou outro no futuro é escrever um adaptador novo, sem mexer em cozinha ou financeiro.
 
 ### 1.5 Máquina de estados do pedido (única para todos os canais)
 
@@ -151,11 +157,51 @@ stateDiagram-v2
   CANCELADO --> [*]
 ```
 
-Mapeamento iFood (códigos de evento do `/events:polling`): `PLC` → CRIADO, `CFM` → CONFIRMADO, `RTP` → PRONTO, `DSP` → SAIU_PARA_ENTREGA, `CON` → CONCLUIDO, `CAN` → CANCELADO (e `CAR`/pedidos de cancelamento tratados como alerta para a loja). Quando a mudança nasce no nosso sistema (ex.: cozinha marca PRONTO), o adaptador chama o endpoint de ação correspondente no iFood.
+Cada adaptador de marketplace traduz os status do app para essa máquina (tabela `marketplace_status_map`, ver 1.6.1). Exemplo do iFood (códigos de evento do `/events:polling`): `PLC` → CRIADO, `CFM` → CONFIRMADO, `RTP` → PRONTO, `DSP` → SAIU_PARA_ENTREGA, `CON` → CONCLUIDO, `CAN` → CANCELADO (e `CAR`/pedidos de cancelamento tratados como alerta para a loja). A 99Food tem os mesmos momentos (novo, confirmado, pronto, saiu, entregue, cancelado); os nomes exatos vêm da documentação restrita do portal e entram no mapa quando liberarem o acesso. Quando a mudança nasce no nosso sistema (ex.: cozinha marca PRONTO), o adaptador chama a ação correspondente no app de origem.
 
-### 1.6 Integração iFood (detalhe)
+### 1.6 Marketplaces por adaptadores (99Food primeiro)
 
-- **Credenciamento:** cadastro no Portal do Desenvolvedor iFood, criação do app e **homologação** (o iFood testa o fluxo antes de liberar produção). Isso leva tempo, por isso a solicitação entra já na Fase 0 do roadmap.
+A loja vende primeiro pela **99Food**; o iFood vem depois. Por isso o sistema não tem "integração iFood" e sim um **módulo de marketplaces** com um contrato único, e cada app é um adaptador. A ordem de construção é 99Food, depois iFood, depois Open Delivery genérico (que abre Keeta e outros).
+
+#### 1.6.1 O contrato de todo marketplace
+
+Todo adaptador (`apps/worker/src/marketplaces/<canal>/`) implementa a mesma interface. O que um app não oferecer fica marcado em `capabilities` e a tela esconde o botão.
+
+| Função | O que faz |
+|---|---|
+| `receiveEvents()` | Recebe eventos por **webhook** (`POST /webhooks/marketplace/<canal>`) ou por **polling** (job a cada 30 s). Os dois caminhos gravam em `inbound_events` com a chave de idempotência do app. |
+| `verifySignature()` | Confere a assinatura do webhook (cada app tem a sua regra). Evento sem assinatura válida é descartado. |
+| `acknowledge()` | Avisa o app que o evento foi recebido, quando o app exige. |
+| `fetchOrder()` / `toInternalOrder()` | Busca o pedido completo e traduz para `orders`/`order_items`, usando `external_catalog_links` para achar o produto interno (o "código PDV" cadastrado no app). |
+| `confirm()`, `reject()`, `markReady()`, `dispatch()`, `cancel()` | Ações da loja que voltam para o app quando o status muda no KDS ou no PDV. |
+| `pushCatalog()`, `setAvailability()` | Envia cardápio, preços e itens esgotados (botão "esgotar em todos os canais"). |
+| `setStoreOpen()` / `pause()` | Abre, fecha ou pausa a loja no app (ritmo da cozinha). |
+| `fetchSettlements()` | Importa repasses e taxas para a conciliação, quando o app tem API financeira. Sem API, o repasse é casado pelo extrato do banco e pelas taxas cadastradas em `fee_rules`. |
+
+Cada loja liga um marketplace numa linha de `marketplace_connections` (seção 4.7), com o id da loja no app, as credenciais criptografadas, o aceite automático e o status da conexão. Na tela de integrações o dono vê, por canal: conectado ou não, último evento recebido e pedidos do dia.
+
+#### 1.6.2 99Food (prioridade)
+
+Situação pesquisada em 09/12/2026:
+
+- **Existe API oficial.** A 99Food (marca da DiDi no Brasil) tem a **99Food Open Platform** em developer-food.99app.com, com APIs e webhooks de autorização, pedidos, loja e cardápio, ambiente de testes (sandbox) e arquivo yaml dos endpoints. O cadastro de desenvolvedor pede razão social, CNPJ, contato, celular, e-mail e tipo de serviço (Food). A documentação detalhada só abre depois do cadastro aprovado e é confidencial: **não copiar trechos dela para este repositório, que é público**.
+- **Seis etapas até produção:** certificação e criação do aplicativo, aplicativo de teste, depuração, teste e aceitação (homologação pela 99), serviço de autorização (a loja autoriza o app no portal da 99) e operação monitorada.
+- **Como as integrações existentes funcionam** (pelos guias públicos de integradores): o app recebe `app_id` e `app_secret`; a loja é identificada pelo **ID da Loja** da 99 (Visão Geral → Lojas → Configurações da loja); os pedidos chegam por **webhook** assinado com o `app_secret`; cada produto e adicional precisa do **Código PDV** preenchido no cardápio da 99 (Cardápio → Cardápio da loja → editar item), senão o pedido chega sem o vínculo com o nosso produto. Se o cardápio for enviado pelo sistema, o cardápio que já existe na 99 é substituído na primeira sincronização.
+- **Open Delivery:** desde novembro de 2025 a 99Food também opera no padrão **Open Delivery** da Abrasel (eventos por polling, detalhe do pedido e acknowledgment, o mesmo desenho do iFood). Isso dá um segundo caminho caso a API própria demore, e o mesmo adaptador Open Delivery serve depois para a Keeta.
+- **Integradores homologados** (lista do portal em 09/12/2026): 88, Agilizone, Bee Food, Cardápio Web, Colibri, EasyAssist, Gula Menu, Husky, LAD Food, Lucro Fácil, Machine, Mistercheff, NFCe Fácil, Nola, Sagres, Sischef (Parseint), T4L Tecnologia, Takeat, Trusted Solutions e Vedas Sistema. Saipos também anuncia integração. Exemplo de custo: o módulo de marketplaces da Cardápio Web custa R$ 29,99/mês. A própria 99 lançou em outubro de 2026 o **Zesto**, um sistema de gestão que já recebe os pedidos da 99Food.
+- **Ponto em aberto:** não há confirmação pública de que a 99 aprova o cadastro de **uma loja que integra o próprio sistema** (o portal fala em fornecedores de maquininha, software houses e redes de estabelecimentos). A resposta vem do formulário de cadastro.
+
+**Como fica no sistema:**
+
+- Adaptador `food99`: webhook `POST /webhooks/marketplace/food99` → confere a assinatura → grava em `inbound_events` → responde 200 → worker busca o pedido, traduz e cria no Core → aceite automático ou pelo PDV → ações de status voltam para a 99.
+- Como a 99 entrega por webhook, **não depende de polling para manter a loja aberta**. Mesmo assim um job de reconciliação a cada 5 min consulta os pedidos do dia na API (se ela oferecer consulta) para pegar algum webhook perdido.
+- Variáveis: `FOOD99_APP_ID`, `FOOD99_APP_SECRET` no `.env` do servidor; `FOOD99_SHOP_ID` vai para `marketplace_connections` da loja.
+- **Plano B, se a 99 não aprovar loja única:** (1) entrar pelo Open Delivery com o adaptador `opendelivery`; ou (2) contratar um integrador homologado que repasse os pedidos por API ou Open Delivery para o nosso sistema, com um adaptador `hub`. Nos dois casos cozinha, estoque e financeiro não mudam.
+- **Entregadores da 99** (99 Entrega) são outra integração, já desenhada na seção 1.6.5.
+
+#### 1.6.3 iFood (segundo marketplace)
+
+- **Credenciamento:** cadastro no Portal do Desenvolvedor iFood, criação do app e **homologação** (o iFood testa o fluxo antes de liberar produção). Passo a passo no Apêndice A.
 - **Autenticação:** OAuth2. Para uso próprio (aplicativo *centralizado*), `client_credentials` gera um token de acesso com validade limitada. O worker guarda o token no Redis e renova antes de expirar.
 - **Polling a cada 30 s:** job repetitivo do BullMQ (`every: 30000`) chama `GET /events:polling`. Importante: **o polling contínuo é o que mantém a loja "aberta" no iFood**; se o worker parar, a loja pode fechar sozinha. Por isso:
   - o job tem trava distribuída (só uma instância roda por loja);
@@ -164,8 +210,24 @@ Mapeamento iFood (códigos de evento do `/events:polling`): `PLC` → CRIADO, `C
 - **Confirmação:** pode ser automática (configurável por loja) ou manual pelo PDV.
 - **Webhook:** o iFood também oferece entrega de eventos via webhook. Podemos usar webhook como principal e manter o polling como garantia; o desenho com `inbound_events` aceita os dois sem duplicar.
 - **Financeiro iFood:** a API financeira do iFood fornece repasses e detalhamento de comissões/taxas. O worker importa isso diariamente e **ajusta o valor estimado** de cada pedido para o valor real (seção 4.6).
+- O cliente iFood que já existe em `apps/worker/src/` (`ifood-client.ts`, `ifood-poller.ts`) passa a morar em `marketplaces/ifood/` atrás do contrato 1.6.1.
 
-### 1.6.1 Entregadores terceirizados: iFood Entrega e 99 Entrega
+#### 1.6.4 99Food × iFood
+
+| | 99Food | iFood |
+|---|---|---|
+| Portal | developer-food.99app.com (99Food Open Platform) | developer.ifood.com.br |
+| Quem pode se cadastrar | Empresa com CNPJ pelo formulário do portal; aprovação pela 99. Loja única integrando o próprio sistema: **a confirmar** | Conta de desenvolvedor com CNPJ; app *centralizado* para as próprias lojas é um caminho previsto |
+| Credenciais | `app_id` + `app_secret` por app; ID da Loja por loja | `client_id` + `client_secret`, token OAuth2 |
+| Recebimento de pedidos | Webhook assinado (e Open Delivery por polling) | Polling a cada 30 s (webhook opcional) |
+| Risco de a loja fechar sozinha | Não depende de polling | Sim, se o polling parar |
+| Vínculo do cardápio | Código PDV em cada item no portal da 99, ou envio do cardápio pela API | Código externo no Portal do Parceiro, ou API de catálogo |
+| Homologação | Teste e aceitação pela 99 | Homologação pelo iFood |
+| Financeiro por API | **A confirmar** na documentação | Sim (API financeira) |
+| Documentação | Restrita e confidencial após cadastro | Pública |
+| Alternativa sem API própria | Integrador homologado ou Open Delivery | Integrador homologado |
+
+#### 1.6.5 Entregadores terceirizados: iFood Entrega e 99 Entrega
 
 Cada pedido de entrega pode sair com o **motoboy próprio**, o **iFood Entrega** (módulo Shipping, "entrega sob demanda", vale também para pedidos que não vieram do iFood) ou a **99 Entrega**. Os três falam o mesmo idioma dentro do sistema: um status único de entrega (`SOLICITADA → ENTREGADOR_ATRIBUIDO → NA_LOJA → COLETADA → CHEGANDO → ENTREGUE`, mais `CANCELADA` e `FALHOU`), na tabela `deliveries`.
 
@@ -195,7 +257,7 @@ Cada pedido de entrega pode sair com o **motoboy próprio**, o **iFood Entrega**
 
 ### 1.8 Modo offline da loja
 
-Objetivo: **se a internet cair, o balcão vende, a cozinha vê e a impressora imprime.** iFood e cardápio online param naturalmente (dependem de internet), mas nada do que já entrou se perde.
+Objetivo: **se a internet cair, o balcão vende, a cozinha vê e a impressora imprime.** Marketplaces e cardápio online param naturalmente (dependem de internet), mas nada do que já entrou se perde.
 
 - **Hub da Loja:** mini PC barato (ou um notebook antigo) ligado na rede da loja, rodando o agente local em Node.js com SQLite.
   - Conecta nas impressoras térmicas (USB ou rede, comandos ESC/POS) e imprime os tickets.
@@ -385,7 +447,7 @@ Ferramentas: pnpm workspaces, Turborepo, Vitest, Playwright, ESLint/Prettier, Gi
 - **Quantidades de estoque** em `numeric(14,4)` na unidade base do insumo (g, ml, un).
 - Toda tabela de negócio tem `store_id`, `created_at`, `updated_at`.
 - Todo evento externo tem chave de idempotência.
-- Credenciais (iFood, Meta, banco, certificado A1) criptografadas no banco; nunca no Git.
+- Credenciais (99Food, iFood, Meta, banco, certificado A1) criptografadas no banco; nunca no Git.
 - Datas em UTC no banco, exibidas em `America/Sao_Paulo`.
 - LGPD: dados de cliente com finalidade clara, opção de exclusão/anonimização.
 
@@ -413,7 +475,7 @@ Observação: o plano gratuito do Supabase pausa projetos parados e não serve p
 - VPS de 4 vCPU / 8 GB RAM (o Chatwoot sozinho usa 2 a 3 GB);
 - backup diário do Postgres para um storage externo (Cloudflare R2 ou Backblaze B2, centavos por mês);
 - Cloudflare gratuito na frente (DNS, HTTPS, proteção);
-- monitor externo gratuito (UptimeRobot ou Healthchecks.io) avisando no seu WhatsApp/Telegram se o polling do iFood ou a API pararem.
+- monitor externo gratuito (UptimeRobot ou Healthchecks.io) avisando no seu WhatsApp/Telegram se os eventos dos marketplaces (webhook da 99Food, polling do iFood) ou a API pararem.
 
 Total estimado com tudo, inclusive domínio e backups: **R$ 100 a R$ 200/mês**, fora custos de Meta, emissor fiscal e taxas bancárias.
 
@@ -437,7 +499,7 @@ Total estimado com tudo, inclusive domínio e backups: **R$ 100 a R$ 200/mês**,
 - **Logo:** hoje está hospedado no servidor da OlaClick. Ele será copiado para o nosso próprio armazenamento já na Fase 0, para não sumir quando a OlaClick for cancelada.
 - **Temas:** escuro como padrão (PDV e KDS ficam mais legíveis na cozinha e cansam menos a vista); tema claro opcional para o financeiro e relatórios impressos.
 - **Cores com significado fixo, separadas da marca:** verde = ok/pago, laranja = atenção, vermelho = atrasado/erro. O dourado da marca **não** é usado como alerta, para não confundir.
-- **Cores fixas por canal** em todos os gráficos: Balcão (creme), Cardápio próprio (dourado), WhatsApp (verde), iFood (vermelho). Bate o olho e já sabe de qual canal é.
+- **Cores fixas por canal** em todos os gráficos: Balcão (creme), Cardápio próprio (dourado), WhatsApp (verde), 99Food (amarelo claro, distinto do dourado), iFood (vermelho). Bate o olho e já sabe de qual canal é.
 
 #### Princípios de tela (limpo e visual)
 
@@ -531,16 +593,19 @@ flowchart TD
   subgraph Entrada
     W[WhatsApp<br/>atendente lança no PDV<br/>via Chatwoot]
     CD[Cardápio próprio<br/>checkout web]
+    N9[99Food<br/>webhook]
     IF[iFood<br/>polling 30s / webhook]
     BC[Balcão<br/>PDV online ou offline]
   end
 
   W --> AD[Adaptador do canal]
   CD --> AD
-  IF --> IE[(inbound_events<br/>idempotência)] --> AD
+  N9 --> IE[(inbound_events<br/>idempotência)]
+  IF --> IE
+  IE --> AD
   BC --> AD
 
-  AD --> CUS[Resolver cliente unificado<br/>telefone / id iFood]
+  AD --> CUS[Resolver cliente unificado<br/>telefone / id no marketplace]
   CUS --> ORD[(orders + order_items<br/>preço e taxas congelados)]
   ORD --> OB[(outbox_events)]
 
@@ -552,16 +617,19 @@ flowchart TD
   Q --> EST[Estoque<br/>baixa PEPS ao concluir]
 
   K --> ST[Status: preparo → pronto → saiu → entregue]
-  ST --> SYNC[Sincroniza status<br/>iFood / cliente]
-  ST --> ENT[Entrega: motoboy próprio,<br/>terceirizado ou iFood Entrega]
+  ST --> SYNC[Sincroniza status<br/>marketplace / cliente]
+  ST --> ENT[Entrega: motoboy próprio,<br/>99 Entrega ou iFood Entrega]
   ENT --> FIN
   EST --> CMV[CMV real por item]
   CMV --> FIN
-  FIN --> CON[Conciliação<br/>Pix / Open Finance / repasse iFood]
+  FIN --> CON[Conciliação<br/>Pix / Open Finance / repasses 99Food e iFood]
   CON --> DRE[DRE por canal<br/>lucro líquido real]
 ```
 
-### 3.2 Sequência detalhada: pedido do iFood
+### 3.2 Sequência detalhada: pedido de marketplace
+
+A 99Food segue a mesma sequência, trocando o polling pelo webhook: a 99 chama `POST /webhooks/marketplace/food99`, a API confere a assinatura, grava em `inbound_events` e responde 200; do passo "buscar o pedido" em diante é igual. Abaixo, o exemplo do iFood, que tem mais passos.
+
 
 ```mermaid
 sequenceDiagram
@@ -675,8 +743,8 @@ Convenções: chaves primárias `uuid` (v7, ordenável), dinheiro em centavos `b
 | `option_groups` | id, store_id, nome ("Adicionais", "Ponto da carne"), min, max |
 | `options` | id, option_group_id, nome, preço_cents, ativo |
 | `product_option_groups` | product_id, option_group_id, ordem |
-| `channel_prices` | product_id ou option_id, canal, preço_cents (ex.: preço maior no iFood) |
-| `external_catalog_links` | store_id, canal, entidade (produto/opção), id_interno, id_externo |
+| `channel_prices` | product_id ou option_id, canal, preço_cents (ex.: preço maior na 99Food ou no iFood) |
+| `external_catalog_links` | store_id, canal, entidade (produto/opção), id_interno, id_externo (o "código PDV" cadastrado no app) |
 | `delivery_zones` | id, store_id, nome/bairro, tipo (bairro, raio, polígono), geometria, taxa_cents, tempo_estimado |
 
 ### 4.3 Clientes unificados
@@ -684,24 +752,24 @@ Convenções: chaves primárias `uuid` (v7, ordenável), dinheiro em centavos `b
 | Tabela | Campos principais |
 |---|---|
 | `customers` | id, organization_id, nome, telefone_e164, cpf (opcional), aceita_marketing, primeiro_pedido_em, total_pedidos |
-| `customer_identities` | customer_id, tipo (whatsapp, ifood, email, chatwoot_contact), valor_externo — único por tipo |
+| `customer_identities` | customer_id, tipo (whatsapp, food99, ifood, email, chatwoot_contact), valor_externo — único por tipo |
 | `customer_addresses` | id, customer_id, logradouro, número, complemento, bairro, cidade, referência, lat/lng |
 
-O telefone é a chave principal de unificação. Clientes do iFood muitas vezes chegam com telefone mascarado; nesse caso ficam ligados pelo id do iFood e podem ser mesclados depois.
+O telefone é a chave principal de unificação. Clientes de marketplace muitas vezes chegam com telefone mascarado; nesse caso ficam ligados pelo id do app (99Food ou iFood) e podem ser mesclados depois.
 
 ### 4.4 Pedidos, cozinha e entregas
 
 | Tabela | Campos principais |
 |---|---|
-| `orders` | id, store_id, número_curto (senha do dia), canal (`IFOOD`, `CARDAPIO`, `WHATSAPP`, `BALCAO`, `OLACLICK`…), id_externo, número_externo, tipo (entrega, retirada, mesa, balcão), status, customer_id, endereço (snapshot), subtotal_cents, taxa_entrega_cents, desconto_loja_cents, desconto_marketplace_cents, total_cents, troco_para_cents, observações, chatwoot_conversation_id, origem_offline (bool), timestamps de cada etapa (`accepted_at`, `ready_at`, `picked_up_at`, `delivered_at`, `concluded_at`), payload_externo (jsonb) |
+| `orders` | id, store_id, número_curto (senha do dia), canal (`FOOD99`, `IFOOD`, `CARDAPIO`, `WHATSAPP`, `BALCAO`, `OLACLICK`…; marketplaces novos entram como novo valor, sem coluna nova), id_externo, número_externo, tipo (entrega, retirada, mesa, balcão), status, customer_id, endereço (snapshot), subtotal_cents, taxa_entrega_cents, desconto_loja_cents, desconto_marketplace_cents, total_cents, troco_para_cents, observações, chatwoot_conversation_id, origem_offline (bool), timestamps de cada etapa (`accepted_at`, `ready_at`, `picked_up_at`, `delivered_at`, `concluded_at`), payload_externo (jsonb) |
 | `order_items` | id, order_id, product_id, nome (snapshot), quantidade, preço_unit_cents, total_cents, observação, cmv_cents (preenchido na baixa) |
 | `order_item_options` | id, order_item_id, option_id, nome (snapshot), quantidade, preço_cents |
-| `order_status_history` | order_id, de, para, origem (cozinha, iFood, sistema), user_id, em |
+| `order_status_history` | order_id, de, para, origem (cozinha, marketplace, sistema), user_id, em |
 | `order_payments` | id, order_id, método (pix, crédito, débito, dinheiro, vale-refeição, online_marketplace), valor_cents, pago_online (bool), adquirente, bandeira, nsu/txid, status |
 | `kitchen_tickets` | id, order_id, praça (chapa, fritadeira, montagem, bebidas), status, impresso_em |
 | `print_jobs` | id, store_id, impressora, tipo (cozinha, via cliente, entrega), conteúdo, status, tentativas |
 | `couriers` | id, store_id, nome, telefone, modelo_pagamento (fixo, diária, por_entrega, misto), valor_cents |
-| `deliveries` | id, order_id, provedor (proprio, terceirizado, ifood_entrega), courier_id, custo_cents, saiu_em, entregue_em, distância_km |
+| `deliveries` | id, order_id, provedor (proprio, terceirizado, ifood_entrega, n99_entrega), courier_id, custo_cents, saiu_em, entregue_em, distância_km |
 | `courier_locations` | id, delivery_id, courier_id, lat, lng, precisão_m, velocidade, bateria, registrado_em (guardado por 30 dias; a última posição também fica no Redis) |
 | `courier_settlements` | id, courier_id, período, entregas, valor_total_cents, pago_em, financial_entry_id |
 
@@ -738,7 +806,7 @@ O "preço de custo atual" exibido no cadastro (para precificar) é o do último 
 | `finance_categories` | id, organization_id, nome, grupo DRE (receita_bruta, deducoes, cmv, perdas, despesa_variavel, despesa_fixa, financeiro), pai |
 | `fee_rules` | id, store_id, canal ou adquirente, tipo (comissão, taxa_pagamento_online, mdr_credito, mdr_debito, tarifa_pix, antecipação), percentual, valor_fixo_cents, base (subtotal, total), vigência_início/fim |
 | `financial_entries` (lançamentos) | id, store_id, account_id, category_id, canal, valor_cents (+/−), data_competência, data_caixa, status (previsto, realizado), origem (pedido, compra, perda, motoboy, despesa, ajuste_repasse), referência_id, descrição |
-| `receivables` (recebíveis) | id, store_id, origem (ifood, adquirente, pix, dinheiro), order_id ou repasse_id, valor_bruto_cents, taxas_cents, valor_líquido_esperado_cents, data_prevista, status (aberto, conciliado, divergente) |
+| `receivables` (recebíveis) | id, store_id, origem (food99, ifood, adquirente, pix, dinheiro), order_id ou repasse_id, valor_bruto_cents, taxas_cents, valor_líquido_esperado_cents, data_prevista, status (aberto, conciliado, divergente) |
 | `marketplace_settlements` | id, store_id, canal, período, valor_repassado_cents, detalhamento (jsonb), importado_em |
 | `bank_transactions` | id, account_id, id_externo (end-to-end Pix, id Open Finance), data, valor_cents, descrição, contraparte |
 | `reconciliations` | id, bank_transaction_id, receivable_id ou financial_entry_id, valor_cents, tipo (automática, manual), user_id |
@@ -746,7 +814,7 @@ O "preço de custo atual" exibido no cadastro (para precificar) é o do último 
 
 **Como a conciliação fica automática:**
 - **Pix do cardápio:** cada pedido gera uma cobrança dinâmica com `txid` único; o webhook do banco confirma, e o recebível é conciliado na hora.
-- **Repasse iFood:** a API financeira do iFood informa o que vai ser pago e quando; o crédito no banco (via extrato Open Finance) é casado com o repasse por valor e data, e a diferença entre o estimado e o real vira um lançamento de ajuste por pedido.
+- **Repasses dos marketplaces:** quando o app tem API financeira (iFood tem; 99Food a confirmar), ela informa o que vai ser pago e quando; sem API, o valor esperado sai de `fee_rules`. O crédito no banco (via extrato Open Finance) é casado com o repasse por valor e data, e a diferença entre o estimado e o real vira um lançamento de ajuste por pedido.
 - **Maquininha:** se a adquirente tiver API/arquivo de conciliação (Stone, Cielo, Mercado Pago, PagBank têm opções), importamos as vendas e liquidações; senão, casamos o crédito do extrato com o total esperado do dia.
 - **Extrato do banco:** via API do próprio banco (Inter, Efí, Sicoob, Itaú…) ou por um agregador Open Finance (ex.: Pluggy). O que não casar sozinho aparece numa fila "a conciliar" para você resolver com um clique.
 
@@ -755,7 +823,7 @@ Banco e maquininha **não precisam ser definidos agora**: tudo passa pela camada
 **DRE por canal (gerada a partir dos lançamentos):**
 
 ```
-Receita bruta (por canal: iFood | Cardápio | WhatsApp | Balcão)
+Receita bruta (por canal: 99Food | iFood | Cardápio | WhatsApp | Balcão)
 (−) Deduções: descontos bancados pela loja, impostos sobre venda (Simples)
 (=) Receita líquida
 (−) CMV (PEPS)
@@ -771,7 +839,9 @@ Receita bruta (por canal: iFood | Cardápio | WhatsApp | Balcão)
 
 | Tabela | Campos principais |
 |---|---|
-| `integration_credentials` | id, store_id, provedor (ifood, meta, chatwoot, banco, fiscal), dados_criptografados, expira_em |
+| `integration_credentials` | id, store_id, provedor (food99, ifood, opendelivery, meta, chatwoot, banco, fiscal), dados_criptografados, expira_em |
+| `marketplace_connections` | id, store_id, canal (food99, ifood, opendelivery…), id_loja_externo, credential_id, modo (webhook, polling), aceite_automático, status (pendente, ativo, pausado, erro), último_evento_em, capabilities (jsonb) |
+| `marketplace_status_map` | canal, status_externo, status_interno (máquina da seção 1.5), ação_de_volta |
 | `inbound_events` | id, provedor, chave_idempotência (única), payload (jsonb), recebido_em, processado_em, erro, tentativas |
 | `outbox_events` | id, tipo (order.created, order.status_changed…), agregado_id, payload, criado_em, publicado_em |
 | `store_devices` | id, store_id, tipo (impressora, kds, pdv), nome, driver (escpos_rede, escpos_usb, serial, bluetooth, navegador), conexão (IP/porta, caminho), largura_papel, perfil_codepage, roteamento (praças e tipos de ticket), ativo |
@@ -798,9 +868,10 @@ erDiagram
   OPTIONS ||--o{ RECIPES : "ficha técnica"
   INGREDIENTS ||--o{ RECIPES : usado_em
   ORGANIZATIONS ||--o{ CUSTOMERS : atende
-  CUSTOMERS ||--o{ CUSTOMER_IDENTITIES : "telefone / iFood / Chatwoot"
+  CUSTOMERS ||--o{ CUSTOMER_IDENTITIES : "telefone / 99Food / iFood / Chatwoot"
   CUSTOMERS ||--o{ ORDERS : faz
   STORES ||--o{ ORDERS : recebe
+  STORES ||--o{ MARKETPLACE_CONNECTIONS : conecta
   ORDERS ||--o{ ORDER_ITEMS : contem
   ORDER_ITEMS ||--o{ ORDER_ITEM_OPTIONS : tem
   ORDERS ||--o{ ORDER_PAYMENTS : pago_por
@@ -847,9 +918,9 @@ Mesmo sem NFC-e, o mesmo certificado A1 é útil para **baixar automaticamente a
 A ideia é rodar o sistema novo **em paralelo** à OlaClick, assumindo um canal de cada vez. A OlaClick só é desligada quando cada função já existir e estiver testada no sistema novo.
 
 ### Fase 0 — Fundação (1 a 2 semanas)
-- Solicitar **já** o cadastro no **iFood Developer** e a criação do app (a homologação é o item mais demorado).
+- Solicitar **já** o cadastro na **99Food Open Platform** (Apêndice B), que é o marketplace prioritário. O cadastro no **iFood Developer** (Apêndice A) pode ser pedido junto, sem pressa.
 - Solicitar o número na **WhatsApp Cloud API** (verificação da empresa no Meta Business).
-- Emitir o certificado digital e-CNPJ A1 (útil para baixar NF de compra pela chave e, no futuro, para NFC-e).
+- Certificado digital e-CNPJ A1: **opcional enquanto a empresa for MEI**. Sem ele, as notas de compra entram pelo XML; com ele, o sistema baixa as notas sozinho pela chave. Passa a ser necessário só se houver NFC-e no futuro.
 - Contratar VPS, instalar Coolify, domínio, Cloudflare, backups.
 - Criar o monorepo, CI, esquema inicial do banco (organização, loja, usuários, catálogo).
 - Design system da marca (`packages/ui`) e protótipo visual das telas principais para aprovação antes de construir.
@@ -871,10 +942,11 @@ A ideia é rodar o sistema novo **em paralelo** à OlaClick, assumindo um canal 
 - Página de acompanhamento do pedido para o cliente e avaliação depois da entrega.
 - **Marco:** pedidos de WhatsApp e cardápio saem da OlaClick para o sistema novo.
 
-### Fase 3 — iFood (2 a 3 semanas + homologação)
-- Worker OAuth2, polling 30 s, acknowledgment, confirmação e sincronização de status.
-- Mapeamento do cardápio iFood ↔ catálogo interno; preços por canal.
-- Monitoramento e alertas do polling; homologação com o iFood.
+### Fase 3 — Marketplaces: 99Food primeiro (2 a 3 semanas + homologação, iFood +1 a 2 semanas)
+- Contrato único de marketplace (seção 1.6.1), `marketplace_connections` e tela de integrações.
+- Adaptador **99Food**: webhook assinado, pedido → Core, confirmar/pronto/cancelar, Código PDV ↔ catálogo interno, esgotar item, abrir/pausar loja. Testes no sandbox e aceitação pela 99.
+- Se a 99 não liberar acesso para loja única: adaptador Open Delivery ou integrador homologado (plano B da seção 1.6.2).
+- Depois, adaptador **iFood**: OAuth2, polling 30 s, acknowledgment, monitoramento do polling e homologação.
 - **Marco:** todos os canais caem na mesma fila da cozinha.
 
 ### Fase 4 — Estoque, ficha técnica e PEPS (3 semanas)
@@ -885,8 +957,8 @@ A ideia é rodar o sistema novo **em paralelo** à OlaClick, assumindo um canal 
 - **Marco:** CMV real por pedido e por produto.
 
 ### Fase 5 — Financeiro completo e conciliação (3 semanas)
-- Regras de taxas (iFood, maquininha, Pix), recebíveis, contas a pagar.
-- Conciliação automática: webhook Pix, extrato via API do banco/Open Finance, repasses da API financeira do iFood.
+- Regras de taxas (99Food, iFood, maquininha, Pix), recebíveis, contas a pagar.
+- Conciliação automática: webhook Pix, extrato via API do banco/Open Finance, repasses dos marketplaces (API financeira quando houver).
 - DRE por canal, margem por produto, acerto de motoboys.
 - Aviso informativo do limite do MEI no painel (o que fazer é decisão do gestor com o contador).
 - **Marco:** a planilha manual é aposentada.
@@ -901,9 +973,9 @@ A ideia é rodar o sistema novo **em paralelo** à OlaClick, assumindo um canal 
 - Período de convivência curto, depois cancelamento da OlaClick.
 
 ### Fase 8 — Escala e multi-loja
-- Segunda loja (provável migração de MEI para ME e ativação da NFC-e): cadastro de nova `store`, merchant iFood próprio, estoque e caixa separados, relatórios consolidados.
-- Fidelidade (cashback, cupons, campanhas automáticas) e ritmo da cozinha com pausa automática do iFood (podem ser antecipados assim que as Fases 2 e 3 estiverem rodando).
-- Opcionais: Typebot para fluxos mais elaborados, n8n para automações (avaliações, campanhas), programa de fidelidade, novos marketplaces.
+- Segunda loja (provável migração de MEI para ME e ativação da NFC-e): cadastro de nova `store`, conexão própria na 99Food e no iFood, estoque e caixa separados, relatórios consolidados.
+- Fidelidade (cashback, cupons, campanhas automáticas) e ritmo da cozinha com pausa automática nos marketplaces (podem ser antecipados assim que as Fases 2 e 3 estiverem rodando).
+- Opcionais: Typebot para fluxos mais elaborados, n8n para automações (avaliações, campanhas), programa de fidelidade, novos marketplaces (Keeta e outros via adaptador Open Delivery).
 
 As durações são estimativas para uma pessoa desenvolvendo com apoio de IA, em ritmo parcial; servem para ordem e proporção, não como prazo fechado.
 
@@ -913,7 +985,7 @@ As durações são estimativas para uma pessoa desenvolvendo com apoio de IA, em
 
 Resolvido nesta rodada: empresa é **MEI** (NFC-e fora do MVP); banco, maquininha e impressora ficam **genéricos** via adaptadores.
 
-1. Solicitar o acesso ao iFood Developer (passo a passo no Apêndice A).
+1. Solicitar o acesso à 99Food Open Platform (Apêndice B). Depois, o iFood Developer (Apêndice A).
 2. Média de pedidos/dia e pico (só para confirmar o tamanho do servidor).
 3. Acesso à OlaClick para estudar os dados (Fase 7).
 4. Aprovação deste desenho para começar a Fase 0 (esqueleto do monorepo e esquema do banco).
@@ -933,3 +1005,16 @@ O processo é feito no **Portal do Desenvolvedor iFood** (developer.ifood.com.br
 7. **Liberar a produção e vincular a loja real.** Aprovado, o app recebe acesso de produção. A loja Seu Alves é vinculada ao app (autorização do dono pelo Portal do Parceiro / Gestor de Pedidos, conforme o portal indicar). A partir daí os pedidos reais começam a chegar no sistema.
 
 **O que você pode fazer já, mesmo antes de existir código:** passos 1 a 4. Assim a conta e as credenciais de teste estão prontas quando chegarmos à Fase 3, e qualquer pendência de cadastro com o iFood já fica resolvida. Enquanto o sistema novo não estiver homologado, a loja continua recebendo pedidos normalmente pelo Gestor de Pedidos do iFood.
+
+---
+
+## Apêndice B. Como solicitar o acesso à 99Food Open Platform
+
+1. **Preencher o cadastro de desenvolvedor** em developer-food.99app.com (botão *Cadastrar-se* ou o formulário "Preencha seus dados" na página inicial): razão social e CNPJ da empresa que vai operar o sistema, nome do contato, celular, e-mail, tipo de serviço **Food** e área de atendimento (Rio de Janeiro). Em "Marca preferida para integração" e "Outras informações", explique em poucas palavras: *restaurante que já vende na 99Food e desenvolveu o próprio sistema de gestão de pedidos; quer integrar a própria loja pela API (pedidos, cardápio e status)*.
+2. **Aguardar o contato da 99.** É aqui que se descobre se a 99 aceita uma loja integrando o próprio sistema. Se pedirem algum documento ou reunião, eles avisam pelo e-mail ou celular informados.
+3. **Com o acesso liberado:** entrar no portal, criar o aplicativo de teste e guardar `app_id` e `app_secret` (nunca no GitHub). A documentação completa e o sandbox ficam disponíveis nessa etapa.
+4. **Na conta de loja da 99Food** (a mesma em que o Seu Alves recebe pedidos hoje): anotar o **ID da Loja** em Visão Geral → Lojas → Configurações da loja.
+5. **Desenvolvimento e testes** (Fase 3): webhook, pedidos, status, cardápio. Depois, pedir a **aceitação** da 99.
+6. **Autorizar a loja real** no portal da 99 (tela de autorização) e preencher o **Código PDV** dos itens, se o cardápio continuar sendo mantido no portal da 99.
+
+**Se a 99 recusar loja única:** seguimos pelo Open Delivery ou por um integrador homologado (seção 1.6.2), sem mudar o resto do sistema. Enquanto nada estiver ligado, a loja continua recebendo os pedidos normalmente pelo app da 99 para lojas.
