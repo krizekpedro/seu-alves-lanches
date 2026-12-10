@@ -713,8 +713,8 @@ O telefone é a chave principal de unificação. Clientes do iFood muitas vezes 
 | `recipes` (ficha técnica) | id, product_id **ou** option_id, ingredient_id, quantidade (na unidade base), fator_correção (perda no preparo) |
 | `suppliers` | id, organization_id, cnpj, razão_social |
 | `supplier_item_links` | supplier_id, código_produto_fornecedor, ingredient_id, fator_conversão (ex.: "CX 12 UN" → 12 un; "PCT 2 KG" → 2000 g) |
-| `purchase_invoices` | id, store_id, supplier_id, chave_acesso (44 dígitos, única), número, emissão, valor_total_cents, frete_cents, xml (texto), status (importada, conferida, lançada) |
-| `purchase_invoice_items` | id, invoice_id, código_fornecedor, descrição, quantidade, unidade, valor_unit_cents, valor_total_cents, ingredient_id, quantidade_base |
+| `purchase_invoices` | id, store_id, supplier_id, chave_acesso (44 dígitos, única, opcional quando veio só por foto), número, emissão, valor_total_cents, frete_cents, xml (texto), **origem** (xml, chave, qrcode, foto_ia), foto_url, status (importada, conferida, lançada), conferida_por |
+| `purchase_invoice_items` | id, invoice_id, código_fornecedor, descrição, quantidade, unidade, valor_unit_cents, valor_total_cents, ingredient_id, quantidade_base, confiança_leitura (0–100, só na foto), corrigido_na_conferência |
 | `inventory_lots` | id, store_id, ingredient_id, purchase_invoice_item_id, recebido_em, validade, qtd_inicial, **qtd_restante**, custo_unit_cents (por unidade base, com rateio de frete/descontos) |
 | `inventory_movements` | id, store_id, ingredient_id, lot_id, tipo (`ENTRADA`, `VENDA`, `PERDA`, `AJUSTE`, `ESTORNO`), quantidade (+/−), custo_unit_cents, custo_total_cents, referência (order_item_id, waste_id, invoice_id), em |
 | `waste_records` (desperdício) | id, store_id, ingredient_id ou product_id, quantidade, motivo (vencido, estragou, queimou, erro de pedido, outro), foto, user_id, em |
@@ -722,13 +722,29 @@ O telefone é a chave principal de unificação. Clientes do iFood muitas vezes 
 
 **Como o PEPS funciona (o "considerar até o estoque acabar para iniciar o outro"):**
 
-1. **Entrada pela NF:** você envia o XML ou cola a chave de acesso. Com a chave, o sistema baixa o XML pelo serviço de distribuição de NF-e da SEFAZ (precisa do certificado digital A1 da empresa, via API do emissor fiscal). Cada item da nota vira um **lote** com seu custo unitário real. Na primeira vez, você liga o item do fornecedor ao insumo ("PÃO BRIOCHE PCT 6" → insumo Pão brioche, 6 un); nas próximas notas o sistema já reconhece.
+1. **Entrada pela NF:** você tira uma **foto da nota** (veja 4.5.1), envia o XML ou cola a chave de acesso. Com a chave, o sistema baixa o XML pelo serviço de distribuição de NF-e da SEFAZ (precisa do certificado digital A1 da empresa, via API do emissor fiscal). Cada item da nota vira um **lote** com seu custo unitário real. Na primeira vez, você liga o item do fornecedor ao insumo ("PÃO BRIOCHE PCT 6" → insumo Pão brioche, 6 un); nas próximas notas o sistema já reconhece.
 2. **Saída por venda:** ao concluir o pedido, a ficha técnica de cada item e adicional é "explodida" em insumos. Para cada insumo, o sistema consome o **lote mais antigo com saldo**; se ele acabar no meio, pega o resto do próximo. Cada pedaço vira um movimento com o custo daquele lote. A soma é o **CMV real** daquele item.
 3. **Perdas:** a aba de desperdício registra o que estragou. Ela também consome os lotes por PEPS, então o prejuízo entra no financeiro com o custo correto, separado do CMV de vendas.
 4. **Inventário:** contagens periódicas ajustam diferenças (gera `AJUSTE`), o que mostra quanto "some" sem explicação.
 5. **Concorrência:** a baixa de lotes roda dentro de transação com trava de linha (`SELECT … FOR UPDATE`) para dois pedidos simultâneos nunca consumirem o mesmo saldo.
 
 O "preço de custo atual" exibido no cadastro (para precificar) é o do último lote; o **CMV contábil sempre segue o PEPS**.
+
+#### 4.5.1 Nota de compra por foto
+
+Nem toda compra chega com XML: cupom de atacado, nota de padaria, talão de feira. Por isso o botão principal do card "Lançar nota de compra" (painel e app do dono) é **Foto da nota**. O fluxo:
+
+1. **Foto:** câmera do celular ou arquivo. O app reduz a imagem (lado maior ~1.600 px), endireita e manda para `POST /purchases/photo`. A foto fica guardada no storage junto da nota.
+2. **Primeiro tenta o caminho oficial:** o worker procura na imagem um **QR Code de NFC-e** (cupom de supermercado/atacado) ou o **código de barras da chave de 44 dígitos** (DANFE). Achou o QR: lê os itens na consulta pública da SEFAZ. Achou a chave: segue o mesmo caminho de "colar a chave". Esses dados são oficiais e dispensam IA.
+3. **Sem QR nem chave legível: leitura por IA.** A foto vai para um modelo de visão (o mesmo provedor do agente do WhatsApp, Claude, no módulo `assistant`) com **saída estruturada** num esquema fixo: fornecedor, CNPJ, número, data, total da nota e, por item, descrição como está escrita, quantidade, unidade, valor unitário, valor total e uma **confiança** de 0 a 100. O modelo é instruído a nunca inventar: se um número está borrado, devolve o melhor palpite e confiança baixa.
+4. **Checagens automáticas antes de mostrar:** soma dos itens = total da nota; quantidade × valor unitário = total do item; CNPJ válido; nota repetida (mesmo fornecedor + número + data); custo muito acima ou abaixo do último lote (ex.: +6% no bacon aparece em laranja).
+5. **Conferência (obrigatória para foto):** a tela mostra cada item com o insumo já ligado (pela tabela `supplier_item_links`, a mesma do XML). Itens com confiança abaixo de 90 ou sem insumo ligado ficam marcados em laranja, com os campos editáveis, e o botão "Lançar" só libera depois que todos forem conferidos. Se a soma não bater, o botão avisa a diferença.
+6. **Lançar:** igual ao XML: cada item vira um lote PEPS com custo real, o custo do insumo atualiza e itens esgotados voltam a vender. A nota fica com `origem = foto_ia`.
+7. **Se o XML da mesma nota chegar depois** (pelo certificado A1 ou upload), o sistema casa pelo fornecedor + número, compara e corrige quantidades/custos dos lotes, registrando a diferença no `audit_log`.
+
+**Custo da IA:** uma foto de nota usa por volta de 3 a 4 mil tokens de entrada e 1 mil de saída. Com Claude Opus 5.5 (US$ 4 / US$ 20 por milhão de tokens) fica perto de **US$ 0,04 por nota** (≈ R$ 0,20); com Claude Haiku 5.5 sai uma fração de centavo. Com 30 notas por mês, menos de R$ 10. O custo de cada leitura fica gravado, como no agente.
+
+**Offline:** sem internet, a foto fica na fila do aparelho e é lida quando a conexão voltar; o estoque só muda depois da conferência.
 
 ### 4.6 Financeiro
 
@@ -879,7 +895,7 @@ A ideia é rodar o sistema novo **em paralelo** à OlaClick, assumindo um canal 
 
 ### Fase 4 — Estoque, ficha técnica e PEPS (3 semanas)
 - Cadastro de insumos e fichas técnicas (começando pelos itens mais vendidos).
-- Importação de NF de compra por XML e por chave de acesso; vínculo fornecedor ↔ insumo; lotes.
+- Importação de NF de compra por XML, por chave de acesso e **por foto** (QR da NFC-e ou leitura por IA com conferência); vínculo fornecedor ↔ insumo; lotes.
 - Baixa PEPS automática ao concluir pedidos, aba de desperdício, inventário.
 - Esgotar automaticamente quando o insumo zera e lista de compras sugerida.
 - **Marco:** CMV real por pedido e por produto.

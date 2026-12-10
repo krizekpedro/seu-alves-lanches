@@ -362,6 +362,23 @@ body{display:flex;justify-content:center;align-items:center;min-height:100dvh;ba
 
     <sc-if value="{{isEstoque}}" hint-placeholder-val="{{ false }}">
       <div style="display: flex; flex-direction: column; gap: 14px;">
+        <div class="card" style="background: #7A1F1F; border-color: rgba(245,158,11,.35);">
+          <h2 class="h3" style="color: #F5E9D7;">Lançar nota de compra</h2>
+          <span style="font-size: 13px; color: #E7D2B3;">Fotografe a nota: a gente lê os itens e você só confere.</span>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;">
+            <label style="position: relative; min-height: 56px; border-radius: 14px; background: #F59E0B; color: #0F0F0F; font-weight: 800; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
+              Foto
+              <input type="file" accept="image/*" onChange="{{nfPhoto}}" style="position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;">
+            </label>
+            <button type="button" onClick="{{scanNf}}" style="min-height: 56px; border-radius: 14px; border: 1px solid rgba(245,233,215,.4); background: transparent; color: #F5E9D7; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"></path></svg>
+              QR / chave
+            </button>
+          </div>
+          <button type="button" onClick="{{nfExample}}" style="min-height: 36px; border: none; background: transparent; color: #FDE68A; font-size: 12px; font-weight: 600; text-decoration: underline; padding: 0;">Ver com uma foto de exemplo</button>
+          <span style="font-size: 12px; color: #E7D2B3;">{{nfLast}}</span>
+        </div>
         <div class="card">
           <div class="row" style="justify-content: space-between;"><h2 class="h3">Lista de compras</h2><span class="num" style="font-weight: 800; color: #FBBF24;">R$ 486,30</span></div>
           <sc-for list="{{buy}}" as="b" hint-placeholder-count="4">
@@ -391,11 +408,6 @@ body{display:flex;justify-content:center;align-items:center;min-height:100dvh;ba
             <span class="num" style="font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 18px; color: #FB923C;">{{wasteTotal}}</span>
           </div>
         </div>
-
-        <button type="button" onClick="{{scanNf}}" style="min-height: 56px; border-radius: 14px; border: 1px dashed rgba(245,158,11,.6); background: rgba(245,158,11,.08); color: #FBBF24; font-weight: 800; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 10px;">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"></path></svg>
-          Lançar nota de compra (ler QR)
-        </button>
 
         <div class="card">
           <h2 class="h3">Estoque dos insumos</h2>
@@ -780,6 +792,102 @@ body{display:flex;justify-content:center;align-items:center;min-height:100dvh;ba
       </button>
     </sc-for>
   </nav>
+<sc-if value="{{nfOpen}}" hint-placeholder-val="{{ false }}">
+  <div role="dialog" aria-modal="true" aria-label="Conferir nota de compra" style="position: absolute; inset: 0; z-index: 60; background: rgba(0,0,0,.74); display: flex; align-items: flex-start; justify-content: center; padding: 12px; overflow-y: auto; box-sizing: border-box;">
+    <style>@keyframes nfScan{0%{top:4%}50%{top:90%}100%{top:4%}}@keyframes nfPulse{0%,100%{opacity:.35}50%{opacity:1}}</style>
+    <div style="width: 100%; max-width: 640px; background: #18181B; border: 1px solid rgba(245,158,11,.35); border-radius: 18px; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;">
+      <div style="background: #7A1F1F; padding: 14px 16px; display: flex; align-items: center; gap: 12px;">
+        <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+          <span style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 17px; font-weight: 800; color: #F5E9D7;">Nota de compra por foto</span>
+          <span style="font-size: 12px; color: #E7D2B3;">{{nfStepTxt}}</span>
+        </div>
+        <button type="button" onClick="{{nfClose}}" aria-label="Fechar" style="width: 40px; height: 40px; flex: 0 0 auto; border-radius: 10px; border: 1px solid rgba(245,233,215,.35); background: transparent; color: #F5E9D7; font-size: 20px; line-height: 1;">×</button>
+      </div>
+
+      <sc-if value="{{nfReading}}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 20px 16px; display: flex; flex-direction: column; align-items: center; gap: 18px;">
+          <div style="position: relative; width: 200px; height: 260px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(245,158,11,.4); background: #F5E9D7;">
+            <sc-if value="{{nfHasImg}}" hint-placeholder-val="{{ false }}"><img src="{{nfImg}}" alt="Foto da nota enviada" style="width: 100%; height: 100%; object-fit: cover; display: block;"></sc-if>
+            <sc-if value="{{nfNoImg}}" hint-placeholder-val="{{ true }}">
+              <div style="padding: 14px 12px; display: flex; flex-direction: column; gap: 7px; color: #3F3F46; font: 600 9px/1.2 ui-monospace, monospace;">
+                <span style="text-align: center; font-size: 11px; font-weight: 800;">ATACADÃO PENHA LTDA</span>
+                <span style="text-align: center;">CNPJ 12.345.678/0001-90</span>
+                <span style="border-top: 1px dashed #A1A1AA;"></span>
+                <span>PAO BRIOCHE 50G C/10 ... 177,00</span><span>BACON FATIADO 1KG ..... 158,70</span><span>QJO CHEDDAR 1,01KG .... 129,00</span><span>BLEND BOV 180G CX30 ... 298,00</span><span>EMB KRAFT 12X12 C/100 .. 38,00</span><span style="opacity: .45;">MAION?SE 3KG .......... 4?,90</span>
+                <span style="border-top: 1px dashed #A1A1AA;"></span>
+                <span style="font-size: 11px; font-weight: 800;">TOTAL R$ 843,60</span>
+              </div>
+            </sc-if>
+            <div style="position: absolute; left: 0; right: 0; height: 3px; background: #F59E0B; box-shadow: 0 0 18px 6px rgba(245,158,11,.55); animation: nfScan 2.2s ease-in-out infinite;"></div>
+          </div>
+          <div style="width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 10px; font-size: 14px;">
+            <span style="color: #86EFAC;">✓ Foto recebida e endireitada</span>
+            <span style="color: #86EFAC;">✓ Procurei QR Code e chave de acesso</span>
+            <span style="color: #FBBF24; animation: nfPulse 1.2s ease-in-out infinite;">● Lendo fornecedor, itens, quantidades e preços…</span>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{nfReview}}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 16px; display: flex; flex-direction: column; gap: 14px;">
+          <div style="display: flex; gap: 12px; align-items: center;">
+            <div style="width: 52px; height: 64px; flex: 0 0 auto; border-radius: 8px; overflow: hidden; background: #F5E9D7; border: 1px solid rgba(245,158,11,.4); display: flex; align-items: center; justify-content: center; color: #7A1F1F; font-weight: 800; font-size: 11px;">
+              <sc-if value="{{nfHasImg}}" hint-placeholder-val="{{ false }}"><img src="{{nfImg}}" alt="" style="width: 100%; height: 100%; object-fit: cover;"></sc-if>
+              <sc-if value="{{nfNoImg}}" hint-placeholder-val="{{ true }}"><span>NF</span></sc-if>
+            </div>
+            <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px;">
+              <span style="font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 16px;">Atacadão Penha Ltda</span>
+              <span style="font-size: 12px; color: #A1A1AA;">CNPJ 12.345.678/0001-90 · NF 48213 · 09/12/2026</span>
+              <span style="font-size: 12px; color: #FBBF24;">Sem QR legível na foto: itens lidos pela IA. Confira os marcados.</span>
+            </div>
+          </div>
+
+          <div style="{{nfSumStyle}}">
+            <span style="flex: 1 1 auto;">{{nfSumTxt}}</span>
+            <span class="num" style="font-weight: 800; white-space: nowrap;">{{nfSum}}</span>
+          </div>
+
+          <sc-for list="{{nfItems}}" as="it" hint-placeholder-count="6">
+            <div style="{{it.wrap}}">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="flex: 1 1 auto; min-width: 0; font-weight: 700; font-size: 14px; color: {{it.ingColor}};">{{it.ing}}</span>
+                <span style="{{it.badgeStyle}}">{{it.badge}}</span>
+              </div>
+              <span style="font: 500 11px ui-monospace, monospace; color: #A1A1AA; overflow-wrap: anywhere;">Na nota: {{it.read}}</span>
+              <sc-if value="{{it.normal}}" hint-placeholder-val="{{ true }}">
+                <div class="num" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-size: 13px;">
+                  <span>{{it.qtyTxt}}</span><span>{{it.unitTxt}}</span><span style="text-align: right; font-weight: 700;">{{it.totalTxt}}</span>
+                </div>
+              </sc-if>
+              <sc-if value="{{it.attn}}" hint-placeholder-val="{{ false }}">
+                <span style="font-size: 12px; color: #FDBA74;">{{it.reason}}</span>
+                <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end;">
+                  <label style="display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #A1A1AA;">Qtd ({{it.un}})<input type="text" inputmode="decimal" value="{{it.qtyVal}}" onChange="{{it.onQty}}" style="min-height: 40px; width: 100%; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(251,146,60,.6); background: #0F0F0F; color: #FAFAF9; font-size: 14px;"></label>
+                  <label style="display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #A1A1AA;">Valor unit. (R$)<input type="text" inputmode="decimal" value="{{it.unitVal}}" onChange="{{it.onUnit}}" style="min-height: 40px; width: 100%; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(251,146,60,.6); background: #0F0F0F; color: #FAFAF9; font-size: 14px;"></label>
+                  <span class="num" style="min-height: 40px; display: flex; align-items: center; justify-content: flex-end; font-weight: 700; font-size: 13px;">{{it.totalTxt}}</span>
+                </div>
+                <sc-if value="{{it.hasLinks}}" hint-placeholder-val="{{ false }}">
+                  <span style="font-size: 12px; color: #D4D4D8;">Item novo deste fornecedor. Ligar a qual insumo? (o sistema lembra na próxima nota)</span>
+                  <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                    <sc-for list="{{it.links}}" as="l" hint-placeholder-count="3"><button type="button" onClick="{{l.pick}}" style="{{l.style}}">{{l.label}}</button></sc-for>
+                  </div>
+                </sc-if>
+                <button type="button" onClick="{{it.okToggle}}" style="{{it.okStyle}}">{{it.okLabel}}</button>
+              </sc-if>
+              <span style="font-size: 12px; color: #A1A1AA;">Entra no estoque: {{it.base}} · <span style="color: {{it.costColor}};">{{it.costNote}}</span></span>
+            </div>
+          </sc-for>
+
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; padding-top: 4px;">
+            <button type="button" onClick="{{nfClose}}" style="min-height: 48px; flex: 1 1 120px; border-radius: 12px; border: 1px solid rgba(245,233,215,.3); background: transparent; color: #F5E9D7; font-weight: 600; font-size: 14px;">Cancelar</button>
+            <button type="button" onClick="{{nfConfirm}}" style="{{nfConfirmStyle}}">{{nfConfirmTxt}}</button>
+          </div>
+          <span style="font-size: 11px; color: #71717A;">A foto fica guardada junto da nota. Se depois chegar o XML da mesma nota, o sistema confere e corrige sozinho.</span>
+        </div>
+      </sc-if>
+    </div>
+  </div>
+</sc-if>
 </div>
 </template>
 <script>
@@ -860,6 +968,78 @@ body{display:flex;justify-content:center;align-items:center;min-height:100dvh;ba
 </script>
 <script>
 window.PROTO_IMG='../assets/img/produtos/';window.PROTO_LOGO='../assets/img/logo.webp';window.PROTO_BANNER='../assets/img/banner.webp';
+
+// Nota de compra por foto: foto → leitura (QR/chave ou IA) → conferência → lança lotes no estoque.
+function nfFotoVals(self) {
+  var nf = self.state.nf || {};
+  function put(o) { self.setState({ nf: Object.assign({}, self.state.nf || {}, o) }); }
+  function money(n) { return 'R$ ' + n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function num(s) { var v = parseFloat(String(s).replace(/\./g, '').replace(',', '.')); return isNaN(v) ? 0 : v; }
+  function fmt(n) { return String(Math.round(n * 100) / 100).replace('.', ','); }
+  var ITEMS = [
+    { id: 'pao', read: 'PAO BRIOCHE 50G PCT C/10', ing: 'Pão brioche', qty: 15, un: 'pct', per: 10, bu: 'un', unit: 11.8, conf: 98, last: 1.18 },
+    { id: 'bacon', read: 'BACON FATIADO SEARA 1KG', ing: 'Bacon fatiado', qty: 3, un: 'kg', per: 1, bu: 'kg', unit: 52.9, conf: 97, last: 49.9 },
+    { id: 'cheddar', read: 'QJO CHEDDAR FAT 1,01KG', ing: 'Queijo cheddar', qty: 2, un: 'pct', per: 1.01, bu: 'kg', unit: 64.5, conf: 72, last: 63.86, reason: 'A quantidade ficou fora de foco (2 ou 3?). Confira na nota.' },
+    { id: 'blend', read: 'BLEND BOV 180G CX 30', ing: 'Blend 180 g', qty: 2, un: 'cx', per: 30, bu: 'un', unit: 149, conf: 95, last: 4.97 },
+    { id: 'emb', read: 'EMB KRAFT HAMB 12X12 C/100', ing: 'Embalagem burger', qty: 1, un: 'pct', per: 100, bu: 'un', unit: 38, conf: 94, last: 0.38 },
+    { id: 'maio', read: 'MAION?SE HELLM 3KG', ing: '', qty: 1, un: 'bd', per: 3, bu: 'kg', unit: 42.9, conf: 61, last: 0, reason: 'Preço borrado na foto: li R$ 4?,90. Confira o valor.', links: ['Maionese 3 kg', 'Molho da casa (base)', '+ Criar insumo'] }
+  ];
+  var NOTA_TOTAL = 843.6;
+  var ed = nf.ed || {}, ok = nf.ok || {}, link = nf.link || {};
+  var sum = 0, pending = 0;
+  var items = ITEMS.map(function (it) {
+    var e = ed[it.id] || {}, qv = e.q != null ? e.q : fmt(it.qty), uv = e.u != null ? e.u : it.unit.toFixed(2).replace('.', ',');
+    var q = num(qv), u = num(uv), tot = q * u; sum += tot;
+    var attn = it.conf < 90, ing = it.ing || link[it.id] || '', done = !!ok[it.id] && (!it.links || !!link[it.id]);
+    if (attn && !done) pending++;
+    var baseQ = q * it.per, cu = baseQ ? tot / baseQ : 0, diff = it.last ? (cu - it.last) / it.last : 0;
+    var costNote = money(cu) + '/' + it.bu + (it.last ? (Math.abs(diff) < 0.02 ? ' · igual ao último lote' : ' · ' + (diff > 0 ? '+' : '') + Math.round(diff * 100) + '% vs último lote') : ' · primeiro lote');
+    var bord = attn ? (done ? 'rgba(34,197,94,.45)' : 'rgba(251,146,60,.7)') : 'rgba(255,255,255,.08)';
+    return {
+      read: it.read, un: it.un, ing: ing || 'Sem insumo ligado', ingColor: ing ? '#FAFAF9' : '#FB923C',
+      wrap: 'display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:' + (attn && !done ? 'rgba(251,146,60,.07)' : '#0F0F0F') + ';border:1px solid ' + bord + ';',
+      badge: attn ? (done ? '✓ Conferido' : 'Confira') : 'Lido ' + it.conf + '%',
+      badgeStyle: 'flex:0 0 auto;padding:3px 8px;border-radius:99px;font-size:11px;font-weight:700;' + (attn && !done ? 'background:rgba(251,146,60,.16);color:#FDBA74;' : 'background:rgba(34,197,94,.12);color:#86EFAC;'),
+      normal: !attn, attn: attn, reason: it.reason || '',
+      qtyTxt: fmt(q) + ' ' + it.un, unitTxt: money(u) + '/' + it.un, totalTxt: money(tot), qtyVal: qv, unitVal: uv,
+      onQty: function (ev) { var n = Object.assign({}, ed); n[it.id] = Object.assign({}, n[it.id], { q: ev.target.value }); put({ ed: n }); },
+      onUnit: function (ev) { var n = Object.assign({}, ed); n[it.id] = Object.assign({}, n[it.id], { u: ev.target.value }); put({ ed: n }); },
+      hasLinks: !!it.links,
+      links: (it.links || []).map(function (l) { var on = link[it.id] === l; return { label: l, pick: function () { var n = Object.assign({}, link); n[it.id] = l; put({ link: n }); }, style: 'min-height:36px;padding:0 12px;border-radius:99px;font-size:12px;font-weight:600;' + (on ? 'border:1px solid #F59E0B;background:#F59E0B;color:#0F0F0F;' : 'border:1px solid rgba(245,158,11,.45);background:transparent;color:#FBBF24;') }; }),
+      okToggle: function () { var n = Object.assign({}, ok); n[it.id] = !n[it.id]; put({ ok: n }); },
+      okLabel: ok[it.id] ? (it.links && !link[it.id] ? 'Falta escolher o insumo' : '✓ Conferido') : 'Conferi, está certo',
+      okStyle: 'min-height:40px;border-radius:10px;font-weight:700;font-size:13px;' + (ok[it.id] ? 'border:1px solid rgba(34,197,94,.45);background:rgba(34,197,94,.12);color:#86EFAC;' : 'border:1px solid rgba(251,146,60,.6);background:transparent;color:#FDBA74;'),
+      base: fmt(baseQ) + ' ' + it.bu, costNote: costNote, costColor: diff > 0.02 ? '#FB923C' : (diff < -0.02 ? '#86EFAC' : '#A1A1AA')
+    };
+  });
+  var gap = Math.round((sum - NOTA_TOTAL) * 100) / 100, match = Math.abs(gap) < 0.01;
+  var step = nf.step || '';
+  function start(img) {
+    put({ step: 'reading', img: img || '', ed: {}, ok: {}, link: {} });
+    setTimeout(function () { if ((self.state.nf || {}).step === 'reading') put({ step: 'review' }); }, 2400);
+  }
+  return {
+    nfOpen: step === 'reading' || step === 'review', nfReading: step === 'reading', nfReview: step === 'review',
+    nfHasImg: !!nf.img, nfNoImg: !nf.img, nfImg: nf.img || '',
+    nfStepTxt: step === 'reading' ? 'Lendo a foto…' : 'Confira antes de lançar no estoque',
+    nfLast: nf.last || 'Última: Distribuidora Penha · 14 itens · 25/11',
+    nfPhoto: function (ev) { var f = ev.target.files && ev.target.files[0]; if (f) start(URL.createObjectURL(f)); },
+    nfExample: function () { start(''); },
+    nfClose: function () { put({ step: '' }); },
+    nfDoneOn: !!nf.done, nfDoneTxt: nf.done || '',
+    nfItems: items,
+    nfSum: money(sum),
+    nfSumTxt: match ? '✓ Soma dos itens bate com o total da nota (' + money(NOTA_TOTAL) + ')' : 'Soma dos itens não bate com o total da nota (' + money(NOTA_TOTAL) + '): diferença de ' + money(Math.abs(gap)),
+    nfSumStyle: 'display:flex;gap:10px;align-items:center;padding:12px;border-radius:12px;font-size:13px;' + (match ? 'background:rgba(34,197,94,.1);color:#86EFAC;border:1px solid rgba(34,197,94,.3);' : 'background:rgba(239,68,68,.1);color:#FCA5A5;border:1px solid rgba(239,68,68,.35);'),
+    nfConfirmTxt: pending ? 'Confira ' + pending + (pending > 1 ? ' itens marcados' : ' item marcado') : (match ? 'Lançar ' + ITEMS.length + ' itens no estoque' : 'Lançar mesmo com diferença'),
+    nfConfirmStyle: 'min-height:48px;flex:2 1 200px;border-radius:12px;border:none;font-weight:800;font-size:14px;' + (pending ? 'background:#3F3F46;color:#A1A1AA;cursor:not-allowed;' : 'background:#F59E0B;color:#0F0F0F;'),
+    nfConfirm: function () {
+      if (pending) return;
+      var hoje = new Date(), d = ('0' + hoje.getDate()).slice(-2) + '/' + ('0' + (hoje.getMonth() + 1)).slice(-2);
+      self.setState({ nf: { step: '', done: '✓ Nota lançada: 6 lotes novos no estoque e custos atualizados.', last: 'Última: Atacadão Penha · 6 itens · ' + d + ' · por foto' }, toast: 'Nota do Atacadão Penha lançada: 6 lotes novos no estoque e custos atualizados (bacon +6%).' });
+    }
+  };
+}
 
 class Component extends DCLogic {
   constructor(props) {
@@ -1412,6 +1592,7 @@ class Component extends DCLogic {
       wSave: function () { set({ wasteAdd: self.state.wasteAdd + wCostN, toast: q(self.state.wQty) + ' ' + wd[1] + ' de ' + wd[0] + ' (' + self.state.wReason.toLowerCase() + ') saiu do estoque.' }); },
       wasteTotal: self.brl(620 + st.wasteAdd, 2),
       scanNf: function () { toast('Câmera aberta: aponte para o QR da nota. Custo e estoque atualizam sozinhos.'); },
+      ...nfFotoVals(self),
       stock: [
         { name: 'Pão brioche', qty: '18 un · mín. 40', w: 15, color: '#FB923C' },
         { name: 'Bacon fatiado', qty: '1,1 kg · mín. 1,5', w: 18, color: '#FB923C' },
