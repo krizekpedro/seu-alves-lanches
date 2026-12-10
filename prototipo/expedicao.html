@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0F0F0F">
+<title>Seu Alves · Expedição</title>
+<link rel="icon" href="../assets/img/logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--base:#0F0F0F;--surface:#18181B;--surface2:#232327;--gold:#F59E0B;--gold-soft:#FBBF24;--wine:#7A1F1F;--cream:#F5E9D7;--ok:#22C55E;--bad:#EF4444;--muted:#A1A1AA;--line:rgba(255,255,255,.08)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;background:radial-gradient(circle at 50% -10%,#2a1212 0%,var(--base) 55%);color:#FAFAF9;font-family:Inter,system-ui,sans-serif}
+button{font-family:inherit;cursor:pointer;color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold-soft);outline-offset:2px}
+.top{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(15,15,15,.95);z-index:5}
+.logo{width:42px;height:42px;border-radius:50%;overflow:hidden;background:var(--wine);border:1px solid rgba(245,158,11,.5);flex:0 0 auto}
+.logo img{width:100%;height:100%;object-fit:cover}
+.ttl{font:800 19px 'Plus Jakarta Sans',sans-serif;margin:0}
+.sub{font-size:12.5px;color:var(--muted)}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 110px;display:grid;grid-template-columns:1fr;gap:16px}
+@media (min-width:900px){.wrap{grid-template-columns:1.05fr 1fr;align-items:start}.saida{position:sticky;top:86px}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card.hl{border-color:rgba(245,158,11,.45);background:linear-gradient(180deg,rgba(122,31,31,.35),var(--surface) 65%)}
+.h3{font:700 16px 'Plus Jakarta Sans',sans-serif;margin:0}
+.row{display:flex;align-items:center;gap:10px;min-width:0}
+.between{justify-content:space-between}
+.num{font-variant-numeric:tabular-nums}
+.scan{display:flex;gap:10px}
+.scan input{flex:1;min-width:0;height:56px;border-radius:14px;border:2px solid rgba(245,158,11,.55);background:#0b0b0c;color:#FAFAF9;font:700 20px Inter,sans-serif;padding:0 16px;letter-spacing:.04em}
+.scan input::placeholder{color:#71717A;font-weight:500;font-size:15px;letter-spacing:0}
+.scan.ok input{border-color:var(--ok);box-shadow:0 0 0 4px rgba(34,197,94,.2)}
+.scan.err input{border-color:var(--bad);box-shadow:0 0 0 4px rgba(239,68,68,.2)}
+.btn{min-height:52px;border-radius:14px;border:0;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px}
+.btn.gold{background:var(--gold);color:#1a1a1a}
+.btn.ok{background:var(--ok);color:#052e12}
+.btn.dark{background:var(--surface2);border:1px solid var(--line)}
+.btn.ghost{background:transparent;border:1px solid rgba(245,158,11,.5);color:var(--gold-soft)}
+.btn.sm{min-height:40px;font-size:14px;border-radius:11px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.msg{font-size:14px;font-weight:600;min-height:20px}
+.msg.ok{color:#4ADE80}.msg.err{color:#F87171}
+.ord{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:var(--surface2);border:1px solid transparent}
+.ord.in{border-color:rgba(34,197,94,.5);background:rgba(34,197,94,.08)}
+.ord.novo{animation:pop .6s ease}
+@keyframes pop{0%{transform:scale(.96);border-color:var(--gold)}100%{transform:none}}
+.badge{flex:0 0 auto;width:52px;height:52px;border-radius:12px;background:var(--wine);color:var(--cream);display:flex;flex-direction:column;align-items:center;justify-content:center;font:800 16px 'Plus Jakarta Sans',sans-serif;line-height:1}
+.badge small{font:600 10px Inter;opacity:.8;margin-top:3px}
+.ch{font-size:11px;font-weight:800;padding:3px 7px;border-radius:6px;letter-spacing:.03em}
+.ch.site{background:rgba(245,158,11,.16);color:var(--gold-soft)}
+.ch.ifood{background:rgba(234,29,44,.18);color:#FCA5A5}
+.ch.n99{background:rgba(250,204,21,.16);color:#FDE047}
+.ch.cash{background:rgba(34,197,94,.14);color:#86EFAC}
+.wait{font-size:12px;font-weight:700}
+.wait.late{color:#F87171}
+.empty{padding:22px;text-align:center;color:var(--muted);font-size:14px;border:1px dashed rgba(255,255,255,.12);border-radius:14px}
+.x{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:transparent;flex:0 0 auto}
+.foot{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(15,15,15,.96);border-top:1px solid var(--line);z-index:6}
+.foot .in{max-width:1180px;margin:0 auto;display:flex;gap:12px;align-items:center}
+.foot .btn{flex:1}
+@media (min-width:900px){.foot{display:none}}
+.bg{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+@media (min-width:700px){.bg{align-items:center}}
+.sheet{width:min(560px,100%);max-height:92dvh;overflow-y:auto;background:var(--surface);border:1px solid rgba(245,158,11,.3);border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+@media (min-width:700px){.sheet{border-radius:22px}}
+.opt{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:var(--surface2);border:2px solid transparent;width:100%;text-align:left}
+.opt.sel{border-color:var(--gold)}
+.opt:disabled{opacity:.45;cursor:not-allowed}
+.av{width:42px;height:42px;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font:800 14px 'Plus Jakarta Sans',sans-serif}
+.tag{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#1a1a1a;background:var(--gold);padding:3px 7px;border-radius:6px}
+.radio{margin-left:auto;width:22px;height:22px;border-radius:50%;border:2px solid #52525B;flex:0 0 auto}
+.opt.sel .radio{border:7px solid var(--gold)}
+.sec{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#71717A;margin-top:6px}
+.toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:30;width:min(520px,calc(100% - 32px));padding:13px 16px;border-radius:12px;background:#1f2a1f;border:1px solid rgba(34,197,94,.45);color:#BBF7D0;font-size:14px;font-weight:600}
+.alert{padding:11px 13px;border-radius:12px;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);color:#FDE68A;font-size:13px;line-height:1.45}
+.proto-back{position:fixed;left:12px;bottom:12px;z-index:7;padding:8px 12px;border-radius:99px;background:rgba(15,15,15,.85);border:1px solid rgba(245,158,11,.4);color:#FBBF24;font:600 12px Inter,system-ui,sans-serif;text-decoration:none}
+@media (max-width:899px){.proto-back{top:14px;bottom:auto;left:auto;right:12px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo"><img src="../assets/img/logo.webp" alt="Seu Alves Lanches"></div>
+  <div style="flex:1;min-width:0"><p class="ttl">Expedição</p><span class="sub">Pedidos de entrega que a cozinha terminou</span></div>
+</header>
+<div class="wrap">
+  <section class="card" aria-label="Bipar pedidos">
+    <div class="row between"><p class="h3">Bipe os pedidos que vão sair</p><span class="sub">leitor, câmera ou número</span></div>
+    <form class="scan" id="scan" autocomplete="off">
+      <input id="code" inputmode="numeric" placeholder="Bipe o QR do ticket ou digite o nº" aria-label="Código do pedido" autofocus>
+      <button class="btn gold" type="button" id="cam" aria-label="Ler com a câmera"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></svg></button>
+    </form>
+    <div class="msg" id="msg" role="status" aria-live="polite"></div>
+    <div class="row between"><span class="sec" style="margin:0">Prontos para sair · <span id="nProntos"></span></span><span class="sub">toque para bipar</span></div>
+    <div id="prontos" style="display:flex;flex-direction:column;gap:10px"></div>
+  </section>
+
+  <section class="card hl saida" aria-label="Esta saída">
+    <div class="row between"><p class="h3">Nesta saída</p><span class="ch site num" id="nSaida">0 pedidos</span></div>
+    <div id="saida" style="display:flex;flex-direction:column;gap:10px"></div>
+    <div id="resumo"></div>
+    <button class="btn ok" id="fin" disabled>Finalizar e escolher entregador</button>
+  </section>
+</div>
+<div class="foot"><div class="in"><span class="sub" id="footInfo">Nenhum pedido bipado</span><button class="btn ok" id="fin2" disabled>Finalizar</button></div></div>
+<a class="proto-back" href="./">← Todas as telas</a>
+
+<script>
+// Protótipo com dados fictícios. Nada aqui chama entregador nem altera pedido de verdade.
+const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const $ = s => document.querySelector(s);
+const min = m => Date.now() - m * 60000;
+const S = {
+  prontos: [
+    { id: 1042, canal: 'site', cliente: 'Ana P.', bairro: 'Vila Kosmos', km: 1.2, pronto: min(6), pag: 'Pix pago', dinheiro: 0, taxa: 6 },
+    { id: 1043, canal: 'site', cliente: 'Rodrigo S.', bairro: 'Vicente de Carvalho', km: 1.9, pronto: min(4), pag: 'Dinheiro', dinheiro: 41.5, taxa: 7 },
+    { id: 1044, canal: 'ifood', cliente: 'Juliana M.', bairro: 'Vila Kosmos', km: 0.8, pronto: min(3), pag: 'Pago no iFood', dinheiro: 0, taxa: 6 },
+    { id: 1045, canal: 'n99', cliente: 'Carlos R.', bairro: 'Irajá', km: 3.4, pronto: min(1), pag: 'Pago na 99', dinheiro: 0, taxa: 9 },
+  ],
+  balcao: [1046], // pedido de retirada: não pode sair para entrega
+  saida: [], sel: null, sheet: false, toast: '',
+};
+const ENTREGADORES = [
+  { id: 'marcos', nome: 'Marcos', tipo: 'Motoboy da casa', status: 'Na loja, livre', livre: true, cor: '#7A1F1F' },
+  { id: 'leo', nome: 'Léo', tipo: 'Motoboy da casa', status: 'Em rota · volta em ~12 min', livre: false, cor: '#3f3f46' },
+  { id: 'freela', nome: 'Diego', tipo: 'Freelancer (diária)', status: 'Na loja, livre', livre: true, cor: '#7A1F1F' },
+];
+const ch = c => ({ site: ['site', 'Site'], ifood: ['ifood', 'iFood'], n99: ['n99', '99Food'] })[c];
+const espera = p => Math.round((Date.now() - p.pronto) / 60000);
+
+let ctx;
+function beep(ok) {
+  try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = ok ? 1250 : 220; o.type = ok ? 'sine' : 'square'; g.gain.value = .08; o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + (ok ? .09 : .25)); } catch (e) {}
+  if (navigator.vibrate) navigator.vibrate(ok ? 40 : [80, 60, 80]);
+}
+function feedback(ok, text) {
+  const f = $('#scan'); f.classList.remove('ok', 'err'); void f.offsetWidth; f.classList.add(ok ? 'ok' : 'err');
+  const m = $('#msg'); m.className = 'msg ' + (ok ? 'ok' : 'err'); m.textContent = text; beep(ok);
+  clearTimeout(feedback.t); feedback.t = setTimeout(() => f.classList.remove('ok', 'err'), 900);
+}
+function bipar(raw) {
+  const id = Number(String(raw).replace(/\D/g, '').slice(-4));
+  if (!id) return feedback(false, 'Código não reconhecido.');
+  if (S.saida.some(p => p.id === id)) return feedback(false, `#${id} já está nesta saída.`);
+  if (S.balcao.includes(id)) return feedback(false, `#${id} é retirada no balcão, não sai para entrega.`);
+  const p = S.prontos.find(x => x.id === id);
+  if (!p) return feedback(false, `#${id} ainda não foi marcado como pronto pela cozinha.`);
+  S.prontos = S.prontos.filter(x => x.id !== id); S.saida.push(p);
+  feedback(true, `#${id} bipado · ${p.bairro}`); render(id);
+}
+function tirar(id) { const p = S.saida.find(x => x.id === id); S.saida = S.saida.filter(x => x.id !== id); S.prontos.unshift(p); render(); }
+
+function ordHtml(p, inSaida, novo) {
+  const [c, cn] = ch(p.canal), e = espera(p);
+  return `<div class="ord ${inSaida ? 'in' : ''} ${novo ? 'novo' : ''}" ${inSaida ? '' : `role="button" tabindex="0" data-bip="${p.id}"`}>
+    <span class="badge num">${String(p.id).slice(-2)}<small>#${p.id}</small></span>
+    <div style="flex:1;min-width:0">
+      <div class="row" style="gap:6px;flex-wrap:wrap"><b>${esc(p.bairro)}</b><span class="ch ${c}">${cn}</span>${p.dinheiro ? `<span class="ch cash">Dinheiro</span>` : ''}</div>
+      <div class="sub" style="margin-top:3px">${esc(p.cliente)} · ${p.km.toLocaleString('pt-BR')} km · <span class="wait ${e >= 5 ? 'late' : ''}">pronto há ${e} min</span></div>
+    </div>
+    ${inSaida ? `<button class="x" data-tirar="${p.id}" aria-label="Tirar #${p.id} da saída">✕</button>` : ''}
+  </div>`;
+}
+
+function render(novo) {
+  $('#nProntos').textContent = S.prontos.length;
+  $('#prontos').innerHTML = S.prontos.length ? S.prontos.map(p => ordHtml(p)).join('') : '<div class="empty">Nada pronto agora. Quando a cozinha marcar Pronto, o pedido aparece aqui.</div>';
+  const n = S.saida.length;
+  $('#nSaida').textContent = `${n} ${n === 1 ? 'pedido' : 'pedidos'}`;
+  $('#saida').innerHTML = n ? S.saida.map(p => ordHtml(p, true, p.id === novo)).join('') : '<div class="empty">Bipe os tickets que vão juntos nesta saída. Pode bipar quantos quiser.</div>';
+  const din = S.saida.reduce((s, p) => s + p.dinheiro, 0);
+  const bairros = [...new Set(S.saida.map(p => p.bairro))];
+  const kmMax = Math.max(0, ...S.saida.map(p => p.km));
+  $('#resumo').innerHTML = n ? `<div class="sub" style="line-height:1.6">${bairros.map(esc).join(' · ')}<br>${din ? `Dinheiro a receber na rua: <b style="color:#86EFAC">${brl(din)}</b>` : 'Tudo pago, nada a cobrar na rua.'}</div>
+    ${bairros.length > 2 || kmMax > 3 ? '<div class="alert" style="margin-top:8px">Saída espalhada: vale separar em duas para ninguém esperar demais.</div>' : ''}` : '';
+  $('#fin').disabled = $('#fin2').disabled = !n;
+  $('#fin').textContent = n ? `Finalizar ${n} ${n === 1 ? 'pedido' : 'pedidos'} e escolher entregador` : 'Finalizar e escolher entregador';
+  $('#footInfo').textContent = n ? `${n} bipado${n > 1 ? 's' : ''}${din ? ' · ' + brl(din) + ' em dinheiro' : ''}` : 'Nenhum pedido bipado';
+  sheet();
+}
+
+function cotacoes() {
+  // Terceirizados: uma corrida por pedido (cotação somada); motoboy da casa leva todos juntos.
+  const n = S.saida.length, kmTot = S.saida.reduce((s, p) => s + p.km, 0);
+  return [
+    { id: 'ifood', nome: 'iFood Entrega', cor: '#5b1a20', txt: 'iF', preco: 8.9 * n + kmTot * .9, chega: 9 },
+    { id: 'n99', nome: '99 Entrega', cor: '#4a3f0e', txt: '99', preco: 7.9 * n + kmTot * 1.1, chega: 14 },
+  ];
+}
+function sheet() {
+  document.querySelector('.bg')?.remove(); document.querySelector('.toast')?.remove();
+  if (S.toast) { const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = S.toast; document.body.appendChild(t); }
+  if (!S.sheet) return;
+  const n = S.saida.length, din = S.saida.some(p => p.dinheiro);
+  const cot = cotacoes(), livre = ENTREGADORES.find(e => e.livre);
+  const sug = livre ? livre.id : cot.sort((a, b) => a.preco - b.preco)[0].id;
+  if (!S.sel) S.sel = sug;
+  const opt = (id, av, cor, nome, linha, dis, extra = '') => `<button class="opt ${S.sel === id ? 'sel' : ''}" data-sel="${id}" ${dis ? 'disabled' : ''}><span class="av" style="background:${cor};color:#F5E9D7">${av}</span><span style="flex:1;min-width:0"><span class="row" style="gap:6px"><b>${nome}</b>${id === sug ? '<span class="tag">Sugerido</span>' : ''}</span><span class="sub">${linha}</span>${extra}</span><span class="radio"></span></button>`;
+  const bg = document.createElement('div'); bg.className = 'bg';
+  bg.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Escolher entregador">
+    <div class="row between"><p class="h3">Quem leva ${n === 1 ? 'este pedido' : `estes ${n} pedidos`}?</p><button class="x" data-fechar aria-label="Fechar">✕</button></div>
+    <span class="sec">Da casa</span>
+    ${ENTREGADORES.map(e => opt(e.id, e.nome[0], e.cor, `${e.nome} · ${e.tipo}`, e.status, !e.livre)).join('')}
+    <span class="sec">Terceirizado · uma corrida por pedido</span>
+    ${cot.map(c => opt(c.id, c.txt, c.cor, c.nome, `${brl(c.preco)} no total · chega na loja em ~${c.chega} min`, din, din ? '<div class="sub" style="color:#FCA5A5;margin-top:2px">Tem pedido em dinheiro: só motoboy da casa</div>' : '')).join('')}
+    <button class="btn gold" data-confirmar style="margin-top:6px">Confirmar saída</button>
+  </div>`;
+  document.body.appendChild(bg);
+}
+
+$('#scan').addEventListener('submit', e => { e.preventDefault(); const v = $('#code').value; $('#code').value = ''; bipar(v); $('#code').focus(); });
+$('#cam').addEventListener('click', () => { const p = S.prontos[0]; if (p) bipar(String(p.id)); else feedback(false, 'Nenhum ticket na frente da câmera.'); });
+const abrir = () => { S.sheet = true; S.sel = null; sheet(); };
+$('#fin').addEventListener('click', abrir); $('#fin2').addEventListener('click', abrir);
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset?.bip) { e.preventDefault(); bipar(e.target.dataset.bip); } });
+document.addEventListener('click', e => {
+  if (e.target.classList?.contains('bg')) { S.sheet = false; return sheet(); }
+  const t = e.target.closest('[data-bip],[data-tirar],[data-sel],[data-fechar],[data-confirmar]'); if (!t) return;
+  const d = t.dataset;
+  if (d.tirar) return tirar(Number(d.tirar));
+  if (d.bip) return bipar(d.bip);
+  if (d.sel) { S.sel = d.sel; return sheet(); }
+  if ('fechar' in d) { S.sheet = false; return sheet(); }
+  if ('confirmar' in d) {
+    const n = S.saida.length, e2 = ENTREGADORES.find(x => x.id === S.sel);
+    S.toast = e2 ? `Saída com ${e2.nome}: ${n} ${n === 1 ? 'pedido' : 'pedidos'}. A rota já está no app dele.` : `${n} ${n === 1 ? 'corrida pedida' : 'corridas pedidas'} na ${S.sel === 'ifood' ? 'iFood Entrega' : '99 Entrega'}. Aviso quando o entregador chegar.`;
+    if (e2) { e2.livre = false; e2.status = `Em rota com ${n} ${n === 1 ? 'pedido' : 'pedidos'}`; }
+    S.saida = []; S.sheet = false; render(); $('#msg').textContent = '';
+    clearTimeout(sheet.t); sheet.t = setTimeout(() => { S.toast = ''; sheet(); }, 3200);
+  }
+});
+// Simula a cozinha marcando mais um pedido como pronto.
+setTimeout(() => { S.prontos.push({ id: 1047, canal: 'site', cliente: 'Fernanda L.', bairro: 'Vista Alegre', km: 2.1, pronto: Date.now(), pag: 'Cartão na entrega', dinheiro: 0, taxa: 7 }); render(); }, 9000);
+setInterval(render, 60000);
+render();
+</script>
+</body>
+</html>
