@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seu Alves · App do motoboy</title>
+<link rel="icon" href="../assets/img/logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;display:flex;justify-content:center;align-items:center;min-height:100dvh;background:radial-gradient(circle at 50% 0%,#2a1212 0%,#0F0F0F 60%);color:#FAFAF9;font-family:Inter,system-ui,sans-serif}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid #FBBF24;outline-offset:2px}
+.phone{position:relative;width:min(430px,100vw);height:min(900px,100dvh);background:#0F0F0F;display:flex;flex-direction:column;overflow:hidden}
+@media (min-width:500px){.phone{border-radius:28px;border:1px solid rgba(245,158,11,.25);box-shadow:0 30px 80px rgba(0,0,0,.6)}}
+.proto-back{position:fixed;left:12px;bottom:12px;z-index:50;padding:8px 12px;border-radius:99px;background:rgba(15,15,15,.85);border:1px solid rgba(245,158,11,.4);color:#FBBF24;font:600 12px Inter,system-ui,sans-serif;text-decoration:none}
+@media (max-width:499px){.proto-back{display:none}}
+header{padding:16px 16px 12px;display:flex;align-items:center;gap:12px;border-bottom:1px solid rgba(255,255,255,.06)}
+.av{width:40px;height:40px;border-radius:99px;background:#7A1F1F;border:1px solid rgba(245,158,11,.5);overflow:hidden;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#F5E9D7}
+.av img{width:100%;height:100%;object-fit:cover}
+.ttl{font-family:'Plus Jakarta Sans',sans-serif;font-weight:800;font-size:17px}
+.sub{font-size:12px;color:#A1A1AA;line-height:1.45}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:99px;background:currentColor}
+main{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:14px 16px 24px;display:flex;flex-direction:column;gap:14px}
+.card{background:#18181B;border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card.hot{border-color:rgba(245,158,11,.55);background:linear-gradient(180deg,rgba(245,158,11,.12),#18181B 70%)}
+.card.wine{background:#7A1F1F;border-color:rgba(245,158,11,.35)}
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.h3{font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:15px;margin:0}
+.big{font-family:'Plus Jakarta Sans',sans-serif;font-weight:800;font-size:22px;line-height:1.2}
+.num{font-variant-numeric:tabular-nums}
+.btn{min-height:54px;width:100%;padding:0 16px;border-radius:14px;border:none;background:#F59E0B;color:#0F0F0F;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn:active{transform:scale(.99)}
+.btn2{min-height:46px;padding:0 14px;border-radius:12px;border:1px solid rgba(245,158,11,.5);background:transparent;color:#FBBF24;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;gap:8px;flex:1 1 0}
+.btn3{min-height:46px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:#202024;color:#FAFAF9;font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:center;gap:8px;flex:1 1 0;text-decoration:none}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#A1A1AA}
+.pay{border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:12px}
+.pay.ok{background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.35);color:#86EFAC}
+.pay.cash{background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.5);color:#FDE68A}
+.li{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid rgba(255,255,255,.06)}
+.li:first-child{border-top:none;padding-top:0}
+.ic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;background:rgba(245,158,11,.14);color:#FBBF24}
+.grow{flex:1 1 auto;min-width:0}
+.tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;background:rgba(122,31,31,.7);color:#F5E9D7;white-space:nowrap}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px 6px 14px;background:#0A0A0A;border-top:1px solid rgba(255,255,255,.08)}
+nav button{border:none;background:transparent;color:#71717A;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;font-size:12px;font-weight:600;position:relative}
+nav button.on{color:#FBBF24}
+nav .badge{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:99px;background:#F59E0B;color:#0F0F0F;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 5px}
+.toast{position:absolute;left:16px;right:16px;bottom:92px;z-index:20;padding:12px 14px;border-radius:12px;background:#F5E9D7;color:#0F0F0F;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.4);display:flex;gap:10px;align-items:center}
+.toast button{border:none;background:transparent;font-size:18px;font-weight:800}
+.sheet-bg{position:absolute;inset:0;z-index:30;background:rgba(0,0,0,.6);display:flex;align-items:flex-end}
+.sheet{width:100%;background:#18181B;border-top:1px solid rgba(245,158,11,.35);border-radius:22px 22px 0 0;padding:18px 16px 22px;display:flex;flex-direction:column;gap:12px;max-height:88%;overflow-y:auto}
+.opt{width:100%;text-align:left;min-height:52px;padding:10px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:#202024;color:#FAFAF9;font-size:14px;font-weight:600;display:flex;align-items:center;gap:12px}
+.sim{align-self:center;border:1px dashed rgba(245,158,11,.5);background:rgba(245,158,11,.06);color:#FBBF24;font-size:12px;font-weight:700;border-radius:99px;padding:8px 14px}
+.scan{position:relative;height:300px;border-radius:16px;overflow:hidden;background:#000 repeating-linear-gradient(45deg,#111 0 10px,#151515 10px 20px)}
+.scan .frame{position:absolute;left:50%;top:50%;width:180px;height:180px;transform:translate(-50%,-50%);border:3px solid #F59E0B;border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.45)}
+.scan .laser{position:absolute;left:12px;right:12px;height:2px;background:#FBBF24;box-shadow:0 0 12px #F59E0B;animation:sweep 1.6s ease-in-out infinite alternate}
+@keyframes sweep{from{top:12px}to{top:162px}}
+.stepbar{display:flex;gap:6px}
+.stepbar span{flex:1 1 0;height:5px;border-radius:99px;background:#27272A}
+.stepbar span.on{background:#F59E0B}
+@media (prefers-reduced-motion:reduce){.scan .laser{animation:none;top:50%}}
+</style>
+</head>
+<body>
+<div class="phone" id="app"></div>
+<a class="proto-back" href="./">← Todas as telas</a>
+<script>
+/* Protótipo do app do motoboy. Dados fictícios; nada é enviado. */
+var LOGO = '../assets/img/logo.webp';
+var STORE = { name: 'Seu Alves Lanches', x: 60, y: 150 };
+var RADIUS_M = 800;
+var FEE = 7; // taxa paga ao motoboy por entrega (exemplo)
+
+var ORDERS = {
+  1048: { id: 1048, canal: 'Cardápio próprio', cliente: 'Marina S.', end: 'Rua Ibiapina, 412', comp: 'Ap. 201, bloco B', bairro: 'Vila Kosmos', ref: 'Portão verde ao lado da farmácia', km: 2.8,
+          itens: '2 X-Tudo, 1 Fritas grande, 1 Guaraná 2 L', pago: true, total: 78.5, forma: 'Pix no site',
+          x: 300, y: 40 },
+  1049: { id: 1049, canal: 'WhatsApp', cliente: 'Carlos M.', end: 'Av. Vicente de Carvalho, 980', comp: 'Casa 3 (vila)', bairro: 'Vicente de Carvalho', ref: 'Interfone não funciona, ligar ao chegar', km: 1.9,
+          itens: '1 Combo Seu Alves, 1 Açaí 500 ml', pago: false, total: 62, troco: 100, forma: 'Dinheiro',
+          x: 215, y: 80 },
+  1051: { id: 1051, canal: '99Food', cliente: 'Ana P.', end: 'Rua Itabaiana, 77', comp: '', bairro: 'Vila Kosmos', ref: '', km: 1.2,
+          itens: '1 X-Bacon, 1 Coca lata', pago: true, total: 41.9, forma: 'Pago no app 99Food', x: 150, y: 60 }
+};
+
+var S = {
+  tab: 'entregas',
+  phase: 'off',          // off | livre | rota | volta
+  stops: [],             // ids na ordem da rota
+  stopIdx: 0,
+  step: 0,               // 0 saindo, 1 meio do caminho, 2 dentro do raio (cliente avisado), 3 na porta
+  paused: false,
+  done: [                // entregas já feitas no turno
+    { id: 1040, bairro: 'Vila Kosmos', km: 1.4, dinheiro: 0 },
+    { id: 1043, bairro: 'Vista Alegre', km: 3.1, dinheiro: 45 },
+    { id: 1045, bairro: 'Irajá', km: 2.6, dinheiro: 0 }
+  ],
+  readyBatch: [1048, 1049],
+  queue: [1051],
+  sheet: null,           // problema | dinheiro | longe | qr | acerto | consent
+  toast: '',
+  consent: false,
+  acertoOk: false,
+  navApp: 'google'       // google | waze: escolhido uma vez, vira o padrão
+};
+var NAV = { google: 'Google Maps', waze: 'Waze' };
+function navUrl(o) {
+  var q = encodeURIComponent(o.end + ', ' + o.bairro + ', Rio de Janeiro - RJ');
+  return S.navApp === 'waze' ? 'https://waze.com/ul?q=' + q + '&navigate=yes' : 'https://www.google.com/maps/dir/?api=1&destination=' + q + '&travelmode=driving';
+}
+
+function brl(v) { return 'R$ ' + v.toFixed(2).replace('.', ','); }
+function km(v) { return v < 1 ? Math.round(v * 1000) + ' m' : v.toFixed(1).replace('.', ',') + ' km'; }
+function set(o) { Object.assign(S, o); render(); }
+function cur() { return ORDERS[S.stops[S.stopIdx]]; }
+function distNow() { var o = cur(); return [o.km, o.km * 0.55, 0.6, 0.04][S.step]; }
+
+var I = {
+  box: 'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8',
+  route: 'M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 17h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7',
+  cash: 'M2 6h20v12H2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 12h.01M18 12h.01',
+  user: 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z',
+  pin: 'M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zM12 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
+  qr: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14v2',
+  phone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z',
+  nav: 'M3 11l19-9-9 19-2-8z',
+  alert: 'M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
+  check: 'M20 6L9 17l-5-5',
+  bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',
+  store: 'M3 9l1-5h16l1 5M4 9v11h16V9M9 20v-6h6v6M3 9h18',
+  clock: 'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+  shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
+  pause: 'M8 5v14M16 5v14',
+  chat: 'M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z'
+};
+function svg(d, s) { s = s || 20; return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"></path></svg>'; }
+
+/* ---------- Mapa (ilustrativo) ---------- */
+function mapSvg() {
+  var o = cur();
+  var from = S.stopIdx === 0 ? STORE : ORDERS[S.stops[S.stopIdx - 1]];
+  var t = [0.06, 0.5, 0.82, 0.97][S.step];
+  var mx = (from.x + o.x) / 2, my = Math.max(from.y, o.y) + 10;
+  // ponto numa curva quadrática from -> (mx,my) -> o
+  function q(a, c, b, tt) { return (1 - tt) * (1 - tt) * a + 2 * (1 - tt) * tt * c + tt * tt * b; }
+  var rx = q(from.x, mx, o.x, t), ry = q(from.y, my, o.y, t);
+  var streets = '';
+  [30, 70, 110, 150, 190].forEach(function (y) { streets += '<path d="M0 ' + y + 'H360" stroke="#232327" stroke-width="7"/>'; });
+  [40, 110, 180, 250, 320].forEach(function (x) { streets += '<path d="M' + x + ' 0V200" stroke="#232327" stroke-width="7"/>'; });
+  var others = S.stops.map(function (id, i) {
+    var p = ORDERS[id]; var done = i < S.stopIdx; var c = i === S.stopIdx ? '#F59E0B' : (done ? '#52525B' : '#A1A1AA');
+    return '<g><circle cx="' + p.x + '" cy="' + p.y + '" r="11" fill="' + c + '"/><text x="' + p.x + '" y="' + (p.y + 4) + '" text-anchor="middle" font-size="11" font-weight="800" fill="#0F0F0F">' + (i + 1) + '</text></g>';
+  }).join('');
+  var radiusPx = 46; // 800 m no desenho
+  return '<svg viewBox="0 0 360 200" width="100%" role="img" aria-label="Mapa da rota até ' + o.end + '" style="display:block;border-radius:12px;background:#141416">' +
+    streets +
+    '<circle cx="' + o.x + '" cy="' + o.y + '" r="' + radiusPx + '" fill="rgba(245,158,11,.07)" stroke="#F59E0B" stroke-dasharray="4 4" stroke-width="1.2"/>' +
+    '<path d="M' + from.x + ' ' + from.y + ' Q' + mx + ' ' + my + ' ' + o.x + ' ' + o.y + '" fill="none" stroke="#F59E0B" stroke-width="4" stroke-linecap="round" opacity=".9"/>' +
+    '<g><rect x="' + (STORE.x - 13) + '" y="' + (STORE.y - 13) + '" width="26" height="26" rx="8" fill="#7A1F1F" stroke="#F59E0B"/><text x="' + STORE.x + '" y="' + (STORE.y + 4) + '" text-anchor="middle" font-size="10" font-weight="800" fill="#F5E9D7">SA</text></g>' +
+    others +
+    '<circle cx="' + rx + '" cy="' + ry + '" r="14" fill="rgba(251,191,36,.25)"/><circle cx="' + rx + '" cy="' + ry + '" r="7" fill="#FBBF24" stroke="#0F0F0F" stroke-width="2"/>' +
+    '<text x="' + (o.x) + '" y="' + (o.y - radiusPx - 4) + '" text-anchor="middle" font-size="9" fill="#FBBF24">raio de aviso ' + RADIUS_M + ' m</text>' +
+    '</svg>';
+}
+
+/* ---------- Telas ---------- */
+function headerHtml() {
+  var st;
+  if (S.phase === 'off') st = '<span class="pill" style="background:#27272A;color:#A1A1AA"><span class="dot"></span>Fora do turno</span>';
+  else if (S.paused) st = '<span class="pill" style="background:#27272A;color:#D4D4D8"><span class="dot"></span>Em pausa</span>';
+  else if (S.phase === 'rota') st = '<span class="pill" style="background:rgba(245,158,11,.16);color:#FBBF24"><span class="dot"></span>Em rota · GPS ligado</span>';
+  else if (S.phase === 'volta') st = '<span class="pill" style="background:rgba(245,158,11,.16);color:#FBBF24"><span class="dot"></span>Voltando · GPS ligado</span>';
+  else st = '<span class="pill" style="background:rgba(34,197,94,.14);color:#86EFAC"><span class="dot"></span>Livre na loja</span>';
+  return '<header><span class="av"><img src="' + LOGO + '" alt="" onerror="this.replaceWith(\'LE\')"></span>' +
+    '<div class="grow"><div class="ttl">Olá, Léo</div><div class="sub">Motoboy · Seu Alves Lanches</div></div>' + st + '</header>';
+}
+
+function entregasHtml() {
+  var h = '';
+  if (S.phase === 'off') {
+    h += '<div class="card wine"><div class="row"><span class="ic" style="background:rgba(245,158,11,.2)">' + svg(I.store) + '</span><div class="grow"><div class="h3" style="color:#F5E9D7">Seu turno começa às 18h00</div><div class="sub" style="color:#F5E9D7;opacity:.85">Ao chegar, toque abaixo. O ponto só é aceito dentro da loja.</div></div></div>' +
+      '<button class="btn" data-act="chegar">' + svg(I.pin) + 'Cheguei na loja</button></div>';
+    h += '<div class="card"><div class="row"><span class="ic">' + svg(I.shield) + '</span><div class="grow"><div class="h3">Sua localização</div><div class="sub">Só usamos o GPS entre <b>Peguei</b> e a volta para a loja. Fora do turno, nada é registrado.</div></div></div>' +
+      '<button class="btn3" data-act="sheet" data-v="consent">Ver como funciona</button></div>';
+    return h;
+  }
+
+  if (S.phase === 'rota') return rotaHtml();
+
+  if (S.phase === 'volta') {
+    h += '<div class="card hot"><div class="lbl">Entregas concluídas</div><div class="big">Volte para a loja</div><div class="sub">O GPS segue ligado até você chegar. Assim a loja já sabe quando você estará livre para o próximo pedido.</div>' +
+      '<button class="btn" data-act="voltei">' + svg(I.store) + 'Cheguei na loja</button></div>';
+    h += queueHtml();
+    return h;
+  }
+
+  // livre
+  if (S.paused) {
+    h += '<div class="card"><div class="row"><span class="ic">' + svg(I.pause) + '</span><div class="grow"><div class="h3">Você está em pausa</div><div class="sub">A loja não manda pedidos para você até voltar.</div></div></div><button class="btn" data-act="pausa">Voltar a receber pedidos</button></div>';
+    return h;
+  }
+  if (S.readyBatch.length) {
+    var a = ORDERS[S.readyBatch[0]], b = ORDERS[S.readyBatch[1]];
+    h += '<div class="card hot" role="region" aria-label="Pedido pronto para você">' +
+      '<div class="row between"><span class="lbl" style="color:#FBBF24">Pronto para você · balcão</span><span class="pill" style="background:#F59E0B;color:#0F0F0F">' + svg(I.bell, 14) + 'Agora</span></div>' +
+      '<div class="big">Pedido #' + a.id + '</div>' +
+      '<div class="sub" style="color:#D4D4D8">' + a.end + ' · ' + a.bairro + ' · ' + km(a.km) + '</div>' +
+      (a.pago ? '<div class="pay ok">' + svg(I.check) + '<div><b>Já pago</b> (' + a.forma + '). Nada a cobrar.</div></div>' : '') +
+      (b ? '<div style="border-top:1px dashed rgba(245,158,11,.35);padding-top:12px" class="row"><span class="ic">' + svg(I.route) + '</span><div class="grow"><div class="h3">Leve também o #' + b.id + '</div><div class="sub">Fica no caminho (' + b.bairro + ', ' + km(b.km) + '). A rota já sai na ordem certa: #' + b.id + ' primeiro, depois #' + a.id + '.</div></div></div>' : '') +
+      '<button class="btn" data-act="peguei" data-v="2">' + svg(I.box) + (b ? 'Peguei os 2 pedidos' : 'Peguei') + '</button>' +
+      '<div class="row">' + (b ? '<button class="btn2" data-act="peguei" data-v="1">Só o #' + a.id + '</button>' : '') +
+      '<button class="btn2" data-act="sheet" data-v="qr">' + svg(I.qr, 18) + 'Ler QR do ticket</button></div>' +
+      '</div>';
+  } else {
+    h += '<div class="card"><div class="row"><span class="ic" style="background:rgba(34,197,94,.14);color:#86EFAC">' + svg(I.check) + '</span><div class="grow"><div class="h3">Nenhum pedido pronto agora</div><div class="sub">Você é o 1º da fila de motoboys. O celular toca quando sair o próximo.</div></div></div></div>';
+  }
+  h += queueHtml();
+  h += '<div class="grid2"><button class="btn3" data-act="pausa">' + svg(I.pause, 18) + 'Pausa</button><button class="btn3" data-act="toast" data-v="Mensagem enviada para o balcão.">' + svg(I.chat, 18) + 'Falar com a loja</button></div>';
+  return h;
+}
+
+function queueHtml() {
+  var items = S.queue.map(function (id) {
+    var o = ORDERS[id];
+    return '<div class="li"><span class="ic" style="background:#232327;color:#D4D4D8">' + svg(I.clock) + '</span><div class="grow"><div class="h3">#' + o.id + ' · ' + o.bairro + '</div><div class="sub">Em preparo · pronto em cerca de 6 min · ' + km(o.km) + '</div></div><span class="tag">' + o.canal + '</span></div>';
+  }).join('');
+  if (!items) return '';
+  return '<div class="card"><div class="h3">Saindo da cozinha</div>' + items + '</div>';
+}
+
+function rotaHtml() {
+  var o = cur(), d = distNow(), n = S.stops.length;
+  var notified = S.step >= 2;
+  var bar = '<div class="stepbar" aria-hidden="true">' + S.stops.map(function (_, i) { return '<span class="' + (i <= S.stopIdx ? 'on' : '') + '"></span>'; }).join('') + '</div>';
+  var h = '';
+  h += '<div class="card hot">' +
+    '<div class="row between"><span class="lbl" style="color:#FBBF24">Entrega ' + (S.stopIdx + 1) + ' de ' + n + ' · #' + o.id + '</span><span class="num" style="font-weight:800;color:#FBBF24">' + (S.step === 3 ? 'Na porta' : km(d)) + '</span></div>' + bar +
+    '<div><div class="big">' + o.end + '</div><div class="sub" style="color:#D4D4D8;font-size:14px">' + (o.comp ? o.comp + ' · ' : '') + o.bairro + '</div></div>' +
+    (o.ref ? '<div class="row" style="align-items:flex-start"><span style="color:#FBBF24;flex:0 0 auto">' + svg(I.pin, 18) + '</span><div class="sub" style="color:#FDE68A">' + o.ref + '</div></div>' : '') +
+    mapSvg() +
+    '<div class="grid2"><a class="btn3" href="' + navUrl(o) + '" target="_blank" rel="noopener" data-nav="1" style="border-color:rgba(245,158,11,.5);color:#FBBF24">' + svg(I.nav, 18) + 'Abrir no ' + NAV[S.navApp] + '</a><a class="btn3" href="#" data-act="toast" data-v="Ligação por número protegido: o cliente não vê o seu número e você não vê o dele.">' + svg(I.phone, 18) + 'Ligar</a></div>' +
+    '</div>';
+
+  // pagamento: prioridade logo depois do endereço
+  if (o.pago) h += '<div class="pay ok">' + svg(I.check, 22) + '<div><b>Já pago</b> (' + o.forma + ')<div class="sub" style="color:#86EFAC">Nada a cobrar. Só entregar.</div></div></div>';
+  else h += '<div class="pay cash">' + svg(I.cash, 22) + '<div class="grow"><b style="font-size:16px">Cobrar ' + brl(o.total) + ' em dinheiro</b><div class="sub" style="color:#FDE68A">Troco para ' + brl(o.troco) + ': leve <b>' + brl(o.troco - o.total) + '</b></div></div></div>';
+
+  // aviso ao cliente (regra: só quando chega perto)
+  h += '<div class="card" style="padding:12px 14px"><div class="row"><span class="ic" style="' + (notified ? 'background:rgba(34,197,94,.14);color:#86EFAC' : 'background:#232327;color:#A1A1AA') + '">' + svg(I.bell) + '</span><div class="grow"><div class="h3" style="font-size:14px">' + (notified ? 'Cliente avisado: "Seu pedido está chegando!"' : 'Cliente ainda não foi avisado') + '</div><div class="sub">' + (notified ? 'Ele recebeu no WhatsApp e está vendo o mapa.' : 'O aviso sai sozinho quando você entrar no raio de ' + RADIUS_M + ' m. Até lá ele vê "Preparando seu pedido".') + '</div></div></div></div>';
+
+  h += '<button class="btn" data-act="entreguei">' + svg(I.check) + 'Entreguei</button>';
+  h += '<div class="row"><button class="btn2" data-act="sheet" data-v="problema">' + svg(I.alert, 18) + 'Tive um problema</button><button class="btn2" data-act="sheet" data-v="pedido">' + svg(I.box, 18) + 'Ver itens</button></div>';
+  h += '<div class="sub" style="text-align:center">Navegação padrão: ' + NAV[S.navApp] + ' · <button data-act="navtroca" style="border:none;background:none;color:#FBBF24;font-weight:700;font-size:12px;padding:4px;text-decoration:underline">trocar</button></div>';
+  if (S.step < 3) h += '<button class="sim" data-act="andar">▶ Simular: Léo andou mais um trecho</button>';
+  return h;
+}
+
+function acertoHtml() {
+  var feitas = S.done.length;
+  var dinheiro = S.done.reduce(function (s, d) { return s + d.dinheiro; }, 0);
+  var h = '';
+  h += '<div class="card wine"><div class="lbl" style="color:#F5E9D7">Dinheiro de cliente com você</div><div class="big num" style="font-size:30px;color:#F5E9D7">' + brl(dinheiro) + '</div>' +
+    '<div class="sub" style="color:#F5E9D7;opacity:.85">Entregue no caixa ao fechar o turno. O caixa confere e confirma no sistema.</div>' +
+    (S.acertoOk ? '<div class="pay ok">' + svg(I.check) + '<b>Acerto confirmado pelo caixa</b></div>' : '<button class="btn" data-act="sheet" data-v="acerto">' + svg(I.qr) + 'Prestar contas no caixa</button>') + '</div>';
+  h += '<div class="grid2">' +
+    '<div class="card" style="gap:4px"><span class="lbl">Entregas hoje</span><span class="big num">' + feitas + '</span></div>' +
+    '<div class="card" style="gap:4px"><span class="lbl">Taxas a receber</span><span class="big num" style="color:#FBBF24">' + brl(feitas * FEE) + '</span><span class="sub">' + brl(FEE) + ' por entrega</span></div></div>';
+  var list = S.done.slice().reverse().map(function (d) {
+    return '<div class="li"><span class="ic">' + svg(d.dinheiro ? I.cash : I.check) + '</span><div class="grow"><div class="h3">#' + d.id + ' · ' + d.bairro + '</div><div class="sub">' + km(d.km) + (d.dinheiro ? ' · recebeu ' + brl(d.dinheiro) + ' em dinheiro' : ' · pago online') + '</div></div><span class="num" style="font-weight:700;color:#FBBF24">' + brl(FEE) + '</span></div>';
+  }).join('');
+  h += '<div class="card"><div class="h3">Entregas do turno</div>' + list + '</div>';
+  h += '<div class="sub" style="text-align:center">O pagamento das taxas segue o combinado com a loja (diário ou semanal).</div>';
+  return h;
+}
+
+function euHtml() {
+  var h = '';
+  h += '<div class="card"><div class="row"><span class="av" style="width:56px;height:56px;font-size:18px">LE</span><div class="grow"><div class="h3" style="font-size:17px">Léo Andrade</div><div class="sub">Motoboy da casa · Honda CG 160 · placa ***-4F21</div></div></div></div>';
+  var icons = [
+    ['clock', 'Bater ponto', 'Entrada e saída, só dentro da loja', 'ponto'],
+    ['shield', 'Localização', S.consent ? 'Autorizada só durante as entregas' : 'Ver o que é registrado', 'consent'],
+    ['chat', 'Falar com a loja', 'Mensagem direto para o balcão', 'loja'],
+    ['alert', 'Emergência', 'Acidente ou moto quebrada', 'emergencia']
+  ];
+  h += '<div class="grid2">' + icons.map(function (c) {
+    return '<button class="card" style="text-align:left;color:inherit;gap:8px" data-act="eu" data-v="' + c[3] + '"><span class="ic">' + svg(I[c[0]]) + '</span><span class="h3">' + c[1] + '</span><span class="sub">' + c[2] + '</span></button>';
+  }).join('') + '</div>';
+  h += '<div class="card"><div class="row"><span class="ic">' + svg(I.nav) + '</span><div class="grow"><div class="h3">App de navegação padrão</div><div class="sub">O botão da rota abre direto nele, com o endereço do cliente.</div></div></div>' +
+    '<div class="grid2">' + ['google', 'waze'].map(function (k) { var on = S.navApp === k; return '<button class="' + (on ? 'btn' : 'btn3') + '" style="min-height:46px;font-size:14px" data-act="nav" data-v="' + k + '" aria-pressed="' + on + '">' + (on ? svg(I.check, 18) : '') + NAV[k] + '</button>'; }).join('') + '</div></div>';
+  h += '<div class="card"><div class="row"><span class="ic" style="background:#232327;color:#A1A1AA">' + svg(I.user) + '</span><div class="grow"><div class="h3">Freelancer também usa este app</div><div class="sub">Quem trabalha por entrega entra pelo celular, com um código no WhatsApp. Entregadores do iFood Entrega e da 99 Entrega usam o app deles; a loja acompanha pelo painel.</div></div></div></div>';
+  if (S.phase !== 'off') h += '<button class="btn3" style="flex:none" data-act="sair">' + (S.phase === 'livre' ? 'Encerrar turno (bater saída)' : 'Termine as entregas para encerrar o turno') + '</button>';
+  return h;
+}
+
+function sheetHtml() {
+  if (!S.sheet) return '';
+  var o = S.phase === 'rota' ? cur() : null, body = '';
+  if (S.sheet === 'problema') {
+    body = '<div class="h3" style="font-size:17px">O que aconteceu no #' + o.id + '?</div><div class="sub">A loja recebe na hora e fala com o cliente pelo WhatsApp. Você não precisa resolver sozinho.</div>' +
+      ['Cliente não atende', 'Não acho o endereço', 'Cliente recusou o pedido', 'Pedido danificado no caminho', 'Acidente ou moto quebrou'].map(function (t) {
+        return '<button class="opt" data-act="problema" data-v="' + t + '">' + svg(I.alert, 18) + t + '</button>';
+      }).join('');
+  } else if (S.sheet === 'navpick') {
+    body = '<div class="h3" style="font-size:17px">Qual app você usa para rota?</div><div class="sub">Escolha uma vez. Depois o botão da entrega abre direto nele com o endereço. Dá para trocar na aba Eu.</div>' +
+      '<button class="opt" data-act="navfirst" data-v="google">' + svg(I.nav, 18) + 'Google Maps</button><button class="opt" data-act="navfirst" data-v="waze">' + svg(I.nav, 18) + 'Waze</button>';
+  } else if (S.sheet === 'pedido') {
+    body = '<div class="h3" style="font-size:17px">Pedido #' + o.id + ' · ' + o.cliente + '</div><div class="sub">' + o.canal + '</div><div class="card" style="padding:12px 14px">' + o.itens + '</div><div class="sub">Confira a quantidade de sacolas com o ticket antes de sair da loja.</div>';
+  } else if (S.sheet === 'dinheiro') {
+    body = '<div class="h3" style="font-size:17px">Recebeu o dinheiro?</div><div class="pay cash">' + svg(I.cash, 22) + '<div><b style="font-size:16px">' + brl(o.total) + '</b><div class="sub" style="color:#FDE68A">Cliente pagou com ' + brl(o.troco) + ', troco de ' + brl(o.troco - o.total) + '</div></div></div>' +
+      '<button class="btn" data-act="confirmar" data-v="cash">Recebi ' + brl(o.total) + '</button><button class="btn3" style="flex:none" data-act="problema" data-v="Cliente pagou valor diferente">O valor foi diferente</button>';
+  } else if (S.sheet === 'longe') {
+    body = '<div class="h3" style="font-size:17px">Você ainda está a ' + km(distNow()) + ' do endereço</div><div class="sub">Confirme só se entregou mesmo (por exemplo, o cliente veio até você). A loja vê que a entrega foi marcada longe do endereço.</div>' +
+      '<button class="btn" data-act="confirmar" data-v="longe">Entreguei mesmo assim</button><button class="btn3" style="flex:none" data-act="fechar">Voltar</button>';
+  } else if (S.sheet === 'qr') {
+    body = '<div class="h3" style="font-size:17px">Aponte para o QR do ticket</div><div class="scan"><div class="frame"><div class="laser"></div></div></div><div class="sub">O QR impresso no ticket abre o pedido certo e já marca Peguei.</div><button class="btn" data-act="qrlido">Simular leitura do #1048</button>';
+  } else if (S.sheet === 'acerto') {
+    var dinheiro = S.done.reduce(function (s, d) { return s + d.dinheiro; }, 0);
+    body = '<div class="h3" style="font-size:17px">Mostre ao caixa</div><div style="align-self:center;background:#F5E9D7;border-radius:16px;padding:14px">' + qrFake() + '</div><div class="sub" style="text-align:center">O caixa lê este código, conta ' + brl(dinheiro) + ' e confirma. Se faltar ou sobrar, fica registrado para o dono.</div><button class="btn" data-act="acertook">Simular: caixa confirmou</button>';
+  } else if (S.sheet === 'consent') {
+    body = '<div class="h3" style="font-size:17px">Como usamos sua localização</div>' +
+      '<div class="li"><span class="ic">' + svg(I.box) + '</span><div class="sub"><b style="color:#FAFAF9">Só com pedido na mão.</b> O GPS liga quando você toca Peguei e desliga quando volta para a loja.</div></div>' +
+      '<div class="li"><span class="ic">' + svg(I.bell) + '</span><div class="sub"><b style="color:#FAFAF9">Para avisar o cliente na hora certa.</b> Ele só recebe "está chegando" quando você entra no raio de ' + RADIUS_M + ' m.</div></div>' +
+      '<div class="li"><span class="ic">' + svg(I.shield) + '</span><div class="sub"><b style="color:#FAFAF9">Guardado por 30 dias</b> e visto só pela loja. Fora do turno, nada é registrado.</div></div>' +
+      '<button class="btn" data-act="consentok">Entendi e autorizo</button>';
+  }
+  return '<div class="sheet-bg" data-act="fechar"><div class="sheet" role="dialog" aria-modal="true">' + body + '</div></div>';
+}
+
+function qrFake() {
+  var s = '', seed = 7;
+  for (var y = 0; y < 21; y++) for (var x = 0; x < 21; x++) {
+    var corner = (x < 7 && y < 7) || (x > 13 && y < 7) || (x < 7 && y > 13);
+    var on;
+    if (corner) { var cx = x % 14, cy = y % 14; cx = x > 13 ? x - 14 : x; cy = y > 13 ? y - 14 : y; on = cx === 0 || cx === 6 || cy === 0 || cy === 6 || (cx > 1 && cx < 5 && cy > 1 && cy < 5); }
+    else { seed = (seed * 9301 + 49297) % 233280; on = seed / 233280 > 0.5; }
+    if (on) s += '<rect x="' + x + '" y="' + y + '" width="1" height="1"/>';
+  }
+  return '<svg viewBox="0 0 21 21" width="170" height="170" fill="#0F0F0F" shape-rendering="crispEdges" role="img" aria-label="Código para o caixa">' + s + '</svg>';
+}
+
+function navHtml() {
+  var tabs = [['entregas', 'Entregas', I.route], ['acerto', 'Acerto', I.cash], ['eu', 'Eu', I.user]];
+  var badge = S.phase === 'livre' && !S.paused && S.readyBatch.length ? S.readyBatch.length : 0;
+  return '<nav aria-label="Seções">' + tabs.map(function (t) {
+    return '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-act="tab" data-v="' + t[0] + '"' + (S.tab === t[0] ? ' aria-current="page"' : '') + '>' + svg(t[2], 22) + '<span>' + t[1] + '</span>' + (t[0] === 'entregas' && badge ? '<span class="badge">' + badge + '</span>' : '') + '</button>';
+  }).join('') + '</nav>';
+}
+
+function render() {
+  var scroll = document.querySelector('main') ? document.querySelector('main').scrollTop : 0;
+  var body = S.tab === 'acerto' ? acertoHtml() : S.tab === 'eu' ? euHtml() : entregasHtml();
+  document.getElementById('app').innerHTML = headerHtml() + '<main>' + body + '</main>' + navHtml() +
+    (S.toast ? '<div class="toast" role="status"><span class="grow">' + S.toast + '</span><button data-act="toastx" aria-label="Fechar aviso">×</button></div>' : '') + sheetHtml();
+  if (S.keepScroll) document.querySelector('main').scrollTop = scroll;
+  S.keepScroll = false;
+}
+
+var toastTimer;
+function toast(t) { clearTimeout(toastTimer); S.toast = t; toastTimer = setTimeout(function () { set({ toast: '' }); }, 4200); }
+
+function finishStop(dinheiro) {
+  var o = cur();
+  S.done.push({ id: o.id, bairro: o.bairro, km: o.km, dinheiro: dinheiro || 0 });
+  S.sheet = null;
+  if (S.stopIdx < S.stops.length - 1) {
+    S.stopIdx++; S.step = 0;
+    toast('#' + o.id + ' entregue. O cliente recebeu "Pedido entregue" no WhatsApp. Próxima: #' + cur().id + '.');
+  } else {
+    S.phase = 'volta';
+    toast('#' + o.id + ' entregue. Hora de voltar para a loja.');
+  }
+  render();
+  document.querySelector('main').scrollTop = 0;
+}
+
+function pick(n) {
+  if (!S.navAsked) { S.navAsked = true; S.pendingPick = n; set({ sheet: 'navpick' }); return; }
+  var stops = n === 2 ? [1049, 1048] : [1048];
+  S.readyBatch = n === 2 ? [] : [1049];
+  S.queue = S.queue;
+  toast('Coleta registrada às 21:58. Rastreio ligado. O cliente continua vendo "Preparando".');
+  set({ phase: 'rota', stops: stops, stopIdx: 0, step: 0, sheet: null, tab: 'entregas' });
+}
+
+document.getElementById('app').addEventListener('click', function (e) {
+  var el = e.target.closest('[data-act]');
+  if (!el) return;
+  if (el.tagName === 'A') e.preventDefault();
+  var a = el.getAttribute('data-act'), v = el.getAttribute('data-v');
+  switch (a) {
+    case 'tab': set({ tab: v }); document.querySelector('main').scrollTop = 0; break;
+    case 'chegar': toast('Entrada registrada às 18:04, dentro da loja.'); set({ phase: 'livre' }); break;
+    case 'peguei': pick(+v); break;
+    case 'navfirst': S.navApp = v; pick(S.pendingPick); break;
+    case 'qrlido': pick(2); break;
+    case 'andar': S.keepScroll = true; set({ step: Math.min(3, S.step + 1) }); if (S.step === 2) toast('Você entrou no raio de ' + RADIUS_M + ' m: o cliente acabou de receber "Seu pedido está chegando!".'); render(); break;
+    case 'entreguei':
+      var o = cur();
+      if (S.step < 2) set({ sheet: 'longe' });
+      else if (!o.pago) set({ sheet: 'dinheiro' });
+      else finishStop(0);
+      break;
+    case 'confirmar':
+      if (v === 'longe' && !cur().pago) set({ sheet: 'dinheiro' });
+      else finishStop(v === 'cash' ? cur().total : 0);
+      break;
+    case 'voltei':
+      var next = S.readyBatch.length ? S.readyBatch : [];
+      if (!next.length) { S.readyBatch = S.queue.splice(0, 1); }
+      toast('Chegada na loja registrada. GPS desligado.');
+      set({ phase: 'livre' }); break;
+    case 'nav': toast(NAV[v] + ' agora é o seu padrão.'); set({ navApp: v }); break;
+    case 'navtroca': S.keepScroll = true; toast(NAV[S.navApp === 'google' ? 'waze' : 'google'] + ' agora é o seu padrão.'); set({ navApp: S.navApp === 'google' ? 'waze' : 'google' }); break;
+    case 'pausa': set({ paused: !S.paused }); break;
+    case 'sheet': set({ sheet: v }); break;
+    case 'fechar': if (e.target === el) set({ sheet: null }); break;
+    case 'problema': toast('Loja avisada: "' + v + '". O atendente já está falando com o cliente.'); set({ sheet: null }); break;
+    case 'acertook': toast('Acerto confirmado pelo caixa.'); set({ sheet: null, acertoOk: true }); break;
+    case 'consentok': toast('Obrigado! Localização só durante as entregas.'); set({ sheet: null, consent: true }); break;
+    case 'toast': toast(v); render(); break;
+    case 'toastx': set({ toast: '' }); break;
+    case 'eu':
+      if (v === 'ponto') location.href = 'funcionario.html';
+      else if (v === 'consent') set({ sheet: 'consent' });
+      else if (v === 'loja') { toast('Mensagem enviada para o balcão.'); render(); }
+      else { toast('Loja avisada com a sua última localização. Alguém vai te ligar agora.'); render(); }
+      break;
+    case 'sair':
+      if (S.phase === 'livre') { toast('Saída registrada às 00:08. Bom descanso!'); set({ phase: 'off', tab: 'entregas' }); }
+      break;
+  }
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.sheet) set({ sheet: null }); });
+render();
+</script>
+</body>
+</html>
