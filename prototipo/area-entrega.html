@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0F0F0F">
+<title>Seu Alves · Área de entrega</title>
+<link rel="icon" href="../assets/img/logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<style>
+:root{--base:#0F0F0F;--surface:#18181B;--surface2:#232327;--gold:#F59E0B;--gold-soft:#FBBF24;--wine:#7A1F1F;--cream:#F5E9D7;--ok:#22C55E;--bad:#EF4444;--muted:#A1A1AA;--line:rgba(255,255,255,.08)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--base);color:#FAFAF9;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column;min-height:100dvh}
+button,input,select{font-family:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold-soft);outline-offset:2px}
+.top{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);flex:0 0 auto}
+.logo{width:40px;height:40px;border-radius:50%;overflow:hidden;background:var(--wine);border:1px solid rgba(245,158,11,.5);flex:0 0 auto}
+.logo img{width:100%;height:100%;object-fit:cover}
+.ttl{font:800 18px 'Plus Jakarta Sans',sans-serif;margin:0}
+.sub{font-size:12.5px;color:var(--muted)}
+.lay{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
+@media (min-width:900px){.lay{flex-direction:row}}
+.mapbox{position:relative;height:56dvh;flex:0 0 auto}
+@media (min-width:900px){.mapbox{height:auto;flex:1 1 auto}}
+#map{position:absolute;inset:0;background:#141416}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
+.leaflet-control-attribution{background:rgba(15,15,15,.8) !important;color:#a1a1aa !important}
+.leaflet-control-attribution a{color:#FBBF24 !important}
+.leaflet-bar a{background:#18181B !important;color:#FAFAF9 !important;border-color:#333 !important}
+.side{flex:1 1 auto;overflow-y:auto;padding:14px 16px 90px;display:flex;flex-direction:column;gap:12px}
+@media (min-width:900px){.side{flex:0 0 400px;border-left:1px solid var(--line);padding-bottom:24px}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.h3{font:700 15px 'Plus Jakarta Sans',sans-serif;margin:0}
+.row{display:flex;align-items:center;gap:10px;min-width:0}
+.between{justify-content:space-between}
+.num{font-variant-numeric:tabular-nums}
+.btn{min-height:46px;border-radius:12px;border:0;font-weight:800;font-size:14.5px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 14px}
+.btn.gold{background:var(--gold);color:#1a1a1a}
+.btn.ok{background:var(--ok);color:#052e12}
+.btn.dark{background:var(--surface2);border:1px solid var(--line)}
+.btn.bad{background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.5);color:#FCA5A5}
+.btn.ghost{background:transparent;border:1px solid rgba(245,158,11,.5);color:var(--gold-soft)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.zone{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:var(--surface2);border:2px solid transparent;width:100%;text-align:left}
+.zone.sel{border-color:var(--gold)}
+.sw{width:16px;height:16px;border-radius:5px;flex:0 0 auto}
+.price{margin-left:auto;font-weight:800;white-space:nowrap}
+.blocked{color:#FCA5A5}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted);font-weight:600;min-width:0}
+label.f input,label.f select{height:42px;border-radius:10px;border:1px solid #3f3f46;background:#0b0b0c;padding:0 10px;font-size:15px;width:100%;min-width:0}
+.hint{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:500;background:rgba(15,15,15,.92);border:1px solid rgba(245,158,11,.5);color:#FDE68A;padding:9px 14px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}
+.tools{position:absolute;right:10px;bottom:22px;z-index:500;display:flex;flex-direction:column;gap:8px}
+.tools .btn{min-height:44px;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+.result{padding:12px;border-radius:12px;font-size:14px;line-height:1.45}
+.result.ok{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.4);color:#BBF7D0}
+.result.no{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.4);color:#FECACA}
+.vtx{width:16px;height:16px;border-radius:50%;background:#F59E0B;border:3px solid #0F0F0F;box-shadow:0 0 0 1px #F59E0B}
+.shop{width:30px;height:30px;border-radius:50%;background:#7A1F1F;border:2px solid #F5E9D7;color:#F5E9D7;font:800 11px 'Plus Jakarta Sans',sans-serif;display:flex;align-items:center;justify-content:center}
+.pin{width:18px;height:18px;border-radius:50%;background:#fff;border:4px solid #0F0F0F;box-shadow:0 0 0 2px #fff}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--surface2);border-radius:12px;padding:4px;gap:4px}
+.seg button{border:0;background:transparent;min-height:38px;border-radius:9px;font-weight:700;font-size:13.5px;color:var(--muted)}
+.seg button.act{background:var(--gold);color:#1a1a1a}
+.note{font-size:12.5px;color:var(--muted);line-height:1.5}
+.proto-back{position:fixed;left:12px;bottom:12px;z-index:900;padding:8px 12px;border-radius:99px;background:rgba(15,15,15,.85);border:1px solid rgba(245,158,11,.4);color:#FBBF24;font:600 12px Inter,system-ui,sans-serif;text-decoration:none}
+@media (max-width:899px){.proto-back{top:12px;bottom:auto;left:auto;right:12px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo"><img src="../assets/img/logo.webp" alt="Seu Alves Lanches"></div>
+  <div style="flex:1;min-width:0"><p class="ttl">Área de entrega</p><span class="sub">Desenhe no mapa onde entrega, quanto cobra e onde não entra</span></div>
+</header>
+<div class="lay">
+  <div class="mapbox">
+    <div id="map" role="application" aria-label="Mapa da área de entrega"></div>
+    <div class="hint" id="hint" hidden></div>
+    <div class="tools" id="tools"></div>
+  </div>
+  <aside class="side" id="side"></aside>
+</div>
+<a class="proto-back" href="./">← Todas as telas</a>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script>
+// Protótipo com dados fictícios. Os desenhos ficam só neste navegador.
+const LOJA = [-22.8466, -43.3069];
+const off = (dn, de) => [LOJA[0] + dn / 111.0, LOJA[1] + de / 102.6]; // km para norte/leste
+const CORES = ['#F59E0B', '#FB923C', '#E11D48', '#A855F7', '#38BDF8', '#22C55E'];
+const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const $ = s => document.querySelector(s);
+
+const SEED = [
+  { id: 1, nome: 'Vila Kosmos e vizinhança', tipo: 'entrega', forma: 'area', taxa: 6, tempo: 0, minimo: 20, cor: CORES[0], pts: [off(1.1, -1.2), off(1.2, 0.9), off(0.2, 1.4), off(-1.0, 1.0), off(-1.1, -0.9), off(-0.2, -1.5)] },
+  { id: 2, nome: 'Vicente de Carvalho / Irajá', tipo: 'entrega', forma: 'area', taxa: 8, tempo: 10, minimo: 30, cor: CORES[1], pts: [off(-1.0, 1.0), off(0.2, 1.4), off(0.4, 3.0), off(-1.6, 3.2), off(-2.4, 1.4), off(-1.1, -0.9)] },
+  { id: 3, nome: 'Vista Alegre', tipo: 'entrega', forma: 'area', taxa: 9, tempo: 15, minimo: 35, cor: CORES[3], pts: [off(1.1, -1.2), off(2.4, -1.0), off(2.6, 0.8), off(1.2, 0.9)] },
+  { id: 4, nome: 'Área sem entrega à noite', tipo: 'bloqueada', forma: 'area', cor: '#EF4444', pts: [off(-1.6, -2.6), off(-0.8, -2.2), off(-1.0, -1.5), off(-1.9, -1.8)] },
+  { id: 5, nome: 'Rua sem saída (moto não entra)', tipo: 'bloqueada', forma: 'rua', cor: '#EF4444', pts: [off(0.55, 0.35), off(0.75, 0.6), off(0.8, 0.95)] },
+];
+let Z = JSON.parse(localStorage.getItem('sa_zonas') || 'null') || SEED;
+const S = { sel: null, modo: null, desenho: [], forma: 'area', tipo: 'entrega', teste: null, sidebar: 'lista' };
+const salvar = () => localStorage.setItem('sa_zonas', JSON.stringify(Z));
+
+const map = L.map('map', { zoomControl: true, attributionControl: true }).setView(LOJA, 14);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+L.marker(LOJA, { icon: L.divIcon({ className: '', html: '<div class="shop">SA</div>', iconSize: [30, 30], iconAnchor: [15, 15] }), keyboard: false, title: 'Seu Alves Lanches' }).addTo(map);
+const camada = L.layerGroup().addTo(map), edit = L.layerGroup().addTo(map), draft = L.layerGroup().addTo(map), testLayer = L.layerGroup().addTo(map);
+
+// Geometria simples (protótipo). No servidor isso é PostGIS: ST_Contains e ST_DWithin.
+function dentro(p, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [yi, xi] = poly[i], [yj, xj] = poly[j]; if (((yi > p[0]) !== (yj > p[0])) && (p[1] < (xj - xi) * (p[0] - yi) / (yj - yi) + xi)) c = !c; } return c; }
+function distSegM(p, a, b) { const k = [111000, 102600]; const P = [p[0] * k[0], p[1] * k[1]], A = [a[0] * k[0], a[1] * k[1]], B = [b[0] * k[0], b[1] * k[1]]; const dx = B[0] - A[0], dy = B[1] - A[1]; const t = Math.max(0, Math.min(1, ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(P[0] - A[0] - t * dx, P[1] - A[1] - t * dy); }
+function pertoRua(p, pts) { for (let i = 1; i < pts.length; i++) if (distSegM(p, pts[i - 1], pts[i]) < 30) return true; return false; }
+function classificar(p) {
+  const bloq = Z.find(z => z.tipo === 'bloqueada' && (z.forma === 'rua' ? pertoRua(p, z.pts) : dentro(p, z.pts)));
+  if (bloq) return { ok: false, txt: `Não entrega aqui: ${bloq.nome}.` };
+  const zs = Z.filter(z => z.tipo === 'entrega' && (z.forma === 'rua' ? pertoRua(p, z.pts) : dentro(p, z.pts))).sort((a, b) => a.taxa - b.taxa);
+  if (!zs.length) return { ok: false, txt: 'Fora da área de entrega. O cliente vê "Não entregamos nesse endereço" e pode retirar no balcão.' };
+  const z = zs[0]; return { ok: true, txt: `${z.nome}: taxa ${brl(z.taxa)}${z.tempo ? `, +${z.tempo} min no prazo` : ''}, pedido mínimo ${brl(z.minimo || 0)}.` };
+}
+
+function desenhar() {
+  camada.clearLayers(); edit.clearLayers();
+  Z.forEach(z => {
+    const bl = z.tipo === 'bloqueada', sel = S.sel === z.id;
+    const st = { color: z.cor, weight: sel ? 4 : 2, opacity: .95, fillColor: z.cor, fillOpacity: bl ? .28 : .16, dashArray: bl ? '6 6' : null };
+    const lay = z.forma === 'rua' ? L.polyline(z.pts, { ...st, weight: sel ? 12 : 9, opacity: .75, lineCap: 'round' }) : L.polygon(z.pts, st);
+    lay.on('click', e => { if (S.modo) return; L.DomEvent.stop(e); S.sel = z.id; S.sidebar = 'zona'; tudo(); });
+    lay.bindTooltip(`${esc(z.nome)}${bl ? '' : ' · ' + brl(z.taxa)}`, { sticky: true });
+    camada.addLayer(lay);
+    if (sel && !S.modo) z.pts.forEach((pt, i) => {
+      const m = L.marker(pt, { draggable: true, icon: L.divIcon({ className: '', html: '<div class="vtx"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }), title: 'Arraste para ajustar' });
+      m.on('drag', ev => { const ll = ev.target.getLatLng(); z.pts[i] = [ll.lat, ll.lng]; lay.setLatLngs(z.pts); });
+      m.on('dragend', () => { salvar(); });
+      edit.addLayer(m);
+    });
+  });
+  draft.clearLayers();
+  if (S.modo === 'desenho' && S.desenho.length) {
+    const st = { color: '#FBBF24', weight: 3, dashArray: '4 6' };
+    draft.addLayer(S.forma === 'rua' || S.desenho.length < 3 ? L.polyline(S.desenho, S.forma === 'rua' ? { ...st, weight: 9, opacity: .7 } : st) : L.polygon(S.desenho, { ...st, fillOpacity: .12 }));
+    S.desenho.forEach((pt, i) => draft.addLayer(L.marker(pt, { icon: L.divIcon({ className: '', html: '<div class="vtx"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).on('click', e => { L.DomEvent.stop(e); if (i === 0 && S.forma === 'area' && S.desenho.length >= 3) concluir(); })));
+  }
+}
+
+function hintTools() {
+  const h = $('#hint');
+  if (S.modo === 'desenho') { h.hidden = false; h.textContent = S.forma === 'rua' ? 'Toque ao longo da rua, ponto a ponto' : (S.desenho.length < 3 ? 'Toque no mapa para marcar os cantos da área' : 'Continue, ou toque no 1º ponto para fechar'); }
+  else if (S.modo === 'teste') { h.hidden = false; h.textContent = 'Toque onde fica o endereço do cliente'; }
+  else h.hidden = true;
+  $('#tools').innerHTML = S.modo === 'desenho'
+    ? `<button class="btn dark" data-a="desfazer" ${S.desenho.length ? '' : 'disabled'}>Desfazer ponto</button><button class="btn ok" data-a="concluir" ${S.desenho.length >= (S.forma === 'rua' ? 2 : 3) ? '' : 'disabled'}>Concluir</button><button class="btn dark" data-a="cancelar">Cancelar</button>`
+    : S.modo === 'teste' ? `<button class="btn dark" data-a="cancelar">Fechar teste</button>` : '';
+}
+
+function lado() {
+  const s = $('#side');
+  if (S.modo === 'desenho') {
+    s.innerHTML = `<div class="card"><p class="h3">Nova ${S.forma === 'rua' ? 'rua' : 'área'}</p>
+      <div class="seg" role="group" aria-label="Forma"><button class="${S.forma === 'area' ? 'act' : ''}" data-forma="area">Desenhar área</button><button class="${S.forma === 'rua' ? 'act' : ''}" data-forma="rua">Marcar uma rua</button></div>
+      <div class="seg" role="group" aria-label="Tipo"><button class="${S.tipo === 'entrega' ? 'act' : ''}" data-tipo="entrega">Entrego aqui</button><button class="${S.tipo === 'bloqueada' ? 'act' : ''}" data-tipo="bloqueada">Não entrego</button></div>
+      <span class="note">${S.forma === 'rua' ? 'Toque no começo da rua e vá marcando até o fim. Vale para as casas dos dois lados (uns 30 m).' : 'Toque nos cantos da área no mapa. Para fechar, toque no primeiro ponto ou em Concluir.'}</span>
+      <span class="sub num">${S.desenho.length} ${S.desenho.length === 1 ? 'ponto' : 'pontos'} marcados</span></div>`;
+    return;
+  }
+  if (S.sidebar === 'zona' && S.sel) {
+    const z = Z.find(x => x.id === S.sel); if (!z) { S.sidebar = 'lista'; return lado(); }
+    const bl = z.tipo === 'bloqueada';
+    s.innerHTML = `<div class="card"><div class="row between"><p class="h3">${bl ? 'Onde não entrega' : 'Zona de entrega'}</p><button class="btn dark" style="min-height:36px" data-a="voltar">Voltar</button></div>
+      <label class="f">Nome<input id="fNome" value="${esc(z.nome)}"></label>
+      ${bl ? '' : `<div class="grid3"><label class="f">Taxa (R$)<input id="fTaxa" type="number" min="0" step="0.5" inputmode="decimal" value="${z.taxa}"></label><label class="f">+ Prazo (min)<input id="fTempo" type="number" min="0" step="5" inputmode="numeric" value="${z.tempo}"></label><label class="f">Mínimo (R$)<input id="fMin" type="number" min="0" step="5" inputmode="decimal" value="${z.minimo || 0}"></label></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap">${CORES.map(c => `<button aria-label="Cor" data-cor="${c}" style="width:30px;height:30px;border-radius:8px;border:2px solid ${z.cor === c ? '#fff' : 'transparent'};background:${c}"></button>`).join('')}</div>`}
+      ${bl ? `<label class="f">Quando<select id="fQuando"><option>Sempre</option><option ${z.nome.includes('noite') ? 'selected' : ''}>Só à noite (depois das 22h)</option></select></label>` : ''}
+      <span class="note">Arraste os pontos dourados no mapa para ajustar o desenho.</span>
+      <div class="grid2"><button class="btn gold" data-a="salvarZona">Salvar</button><button class="btn bad" data-a="apagar">Apagar</button></div></div>`;
+    return;
+  }
+  const ent = Z.filter(z => z.tipo === 'entrega'), blq = Z.filter(z => z.tipo === 'bloqueada');
+  const r = S.teste ? classificar(S.teste) : null;
+  s.innerHTML = `${r ? `<div class="result ${r.ok ? 'ok' : 'no'}" role="status">${esc(r.txt)}</div>` : ''}
+    <div class="grid2"><button class="btn gold" data-a="nova">+ Desenhar área</button><button class="btn ghost" data-a="teste">Testar endereço</button></div>
+    <div class="card"><div class="row between"><p class="h3">Onde entrega</p><span class="sub">${ent.length} zonas</span></div>
+      ${ent.map(z => `<button class="zone ${S.sel === z.id ? 'sel' : ''}" data-z="${z.id}"><span class="sw" style="background:${z.cor}"></span><span style="min-width:0"><b>${esc(z.nome)}</b><div class="sub">${z.forma === 'rua' ? 'Rua' : 'Área'}${z.tempo ? ` · +${z.tempo} min` : ''} · mínimo ${brl(z.minimo || 0)}</div></span><span class="price num">${brl(z.taxa)}</span></button>`).join('')}</div>
+    <div class="card"><div class="row between"><p class="h3">Onde não entrega</p><button class="btn dark" style="min-height:34px;font-size:13px" data-a="novaBloq">+ Bloquear</button></div>
+      ${blq.length ? blq.map(z => `<button class="zone ${S.sel === z.id ? 'sel' : ''}" data-z="${z.id}"><span class="sw" style="background:repeating-linear-gradient(45deg,#EF4444 0 4px,transparent 4px 8px);border:1px solid #EF4444"></span><span style="min-width:0"><b class="blocked">${esc(z.nome)}</b><div class="sub">${z.forma === 'rua' ? 'Rua' : 'Área'}</div></span></button>`).join('') : '<span class="note">Nenhuma área bloqueada.</span>'}</div>
+    <div class="card"><p class="h3">Onde isso vale</p><span class="note">No <b>site e no WhatsApp</b>, o endereço do cliente é conferido nestas zonas: define se entrega, a taxa e o prazo. Se cair em duas zonas, vale a mais barata. Área bloqueada sempre ganha.<br><br>No <b>iFood</b> e na <b>99Food</b>, a área de entrega é configurada no portal de cada um. Use este desenho como referência para deixar igual lá.</span>
+      <button class="btn dark" data-a="reset">Voltar ao exemplo</button></div>`;
+}
+
+function tudo() { desenhar(); hintTools(); lado(); }
+function concluir() {
+  const min = S.forma === 'rua' ? 2 : 3; if (S.desenho.length < min) return;
+  const id = Math.max(0, ...Z.map(z => z.id)) + 1, bl = S.tipo === 'bloqueada';
+  Z.push({ id, nome: bl ? (S.forma === 'rua' ? 'Rua bloqueada' : 'Área bloqueada') : `Zona ${Z.filter(z => z.tipo === 'entrega').length + 1}`, tipo: S.tipo, forma: S.forma, taxa: bl ? 0 : 7, tempo: 0, minimo: 20, cor: bl ? '#EF4444' : CORES[id % CORES.length], pts: S.desenho.slice() });
+  salvar(); S.modo = null; S.desenho = []; S.sel = id; S.sidebar = 'zona'; tudo();
+  setTimeout(() => $('#fNome')?.select(), 50);
+}
+
+map.on('click', e => {
+  const p = [e.latlng.lat, e.latlng.lng];
+  if (S.modo === 'desenho') { S.desenho.push(p); desenhar(); hintTools(); lado(); return; }
+  if (S.modo === 'teste') {
+    S.teste = p; testLayer.clearLayers(); testLayer.addLayer(L.marker(p, { icon: L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) }));
+    lado(); return;
+  }
+  if (S.sel) { S.sel = null; S.sidebar = 'lista'; tudo(); }
+});
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.z) { S.sel = Number(d.z); S.sidebar = 'zona'; const z = Z.find(x => x.id === S.sel); map.fitBounds(L.latLngBounds(z.pts).pad(.4)); return tudo(); }
+  if (d.forma) { S.forma = d.forma; return tudo(); }
+  if (d.tipo) { S.tipo = d.tipo; return tudo(); }
+  if (d.cor) { const z = Z.find(x => x.id === S.sel); z.cor = d.cor; salvar(); return tudo(); }
+  switch (d.a) {
+    case 'nova': S.modo = 'desenho'; S.desenho = []; S.forma = 'area'; S.tipo = 'entrega'; S.sel = null; testLayer.clearLayers(); S.teste = null; return tudo();
+    case 'novaBloq': S.modo = 'desenho'; S.desenho = []; S.forma = 'rua'; S.tipo = 'bloqueada'; S.sel = null; testLayer.clearLayers(); S.teste = null; return tudo();
+    case 'desfazer': S.desenho.pop(); return tudo();
+    case 'concluir': return concluir();
+    case 'cancelar': S.modo = null; S.desenho = []; testLayer.clearLayers(); S.teste = null; return tudo();
+    case 'teste': S.modo = 'teste'; S.sel = null; S.sidebar = 'lista'; return tudo();
+    case 'voltar': S.sel = null; S.sidebar = 'lista'; return tudo();
+    case 'salvarZona': { const z = Z.find(x => x.id === S.sel); z.nome = $('#fNome').value.trim() || z.nome; if ($('#fTaxa')) { z.taxa = Math.max(0, Number($('#fTaxa').value) || 0); z.tempo = Math.max(0, Number($('#fTempo').value) || 0); z.minimo = Math.max(0, Number($('#fMin').value) || 0); } salvar(); S.sel = null; S.sidebar = 'lista'; return tudo(); }
+    case 'apagar': Z = Z.filter(x => x.id !== S.sel); salvar(); S.sel = null; S.sidebar = 'lista'; return tudo();
+    case 'reset': Z = JSON.parse(JSON.stringify(SEED)); salvar(); S.sel = null; return tudo();
+  }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.modo) { S.modo = null; S.desenho = []; tudo(); } });
+
+map.fitBounds(L.latLngBounds(Z.flatMap(z => z.pts)).pad(.08));
+tudo();
+</script>
+</body>
+</html>

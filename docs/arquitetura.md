@@ -181,6 +181,28 @@ Cada pedido de entrega pode sair com o **motoboy próprio**, o **iFood Entrega**
 2. 99 Entrega: pedir a conta de desenvolvedor. Ela libera Client ID/Secret de teste e a documentação. Para produção a 99 exige passar em 5 testes (cotar, criar, cancelar, consultar e aviso automático), que o adaptador já cobre. Os caminhos da API vêm de `N99_PATH_*`, para ajustar sem mexer no código se a documentação usar outros nomes.
 3. Chaves só no `.env` do servidor (ou na futura tela de integrações, criptografadas). Nunca no GitHub: o repositório é público.
 
+### 1.6.2 Expedição: bipar os pedidos de cada saída
+
+Quando a cozinha marca **Pronto** num pedido de entrega, ele cai na tela de **Expedição** da loja (protótipo em `prototipo/expedicao.html`; roda no computador do balcão, tablet ou celular). Ali o pedido **não** é atribuído a ninguém ainda:
+
+1. O atendente **bipa** o QR do ticket (leitor USB/Bluetooth, que digita como teclado, ou a câmera do aparelho), ou digita o número. Pode bipar **quantos pedidos quiser** para a mesma saída. Cada bip dá som e vibração; erro tem som diferente e diz o motivo: já bipado, ainda não está pronto, ou é retirada no balcão.
+2. A lista "Nesta saída" mostra bairros, quanto há em dinheiro para receber na rua e um aviso quando a saída está espalhada demais (mais de 2 bairros ou mais de 3 km).
+3. **Finalizar** abre a escolha do entregador: motoboys da casa livres (quem está em rota aparece com a previsão de volta), freelancer da diária, **iFood Entrega** e **99 Entrega** com cotação. A sugestão segue a regra do `suggestProvider` (1.6.1). Terceirizado é uma corrida por pedido e não leva pedido pago em dinheiro.
+4. Ao confirmar, nasce um registro `dispatches` (a "saída") com os pedidos, e cada pedido ganha seu `deliveries`. Para o motoboy da casa, os pedidos já aparecem na aba **Rota** do app dele, em ordem de distância, e o `picked_up_at` é o horário da expedição. Por isso o "Peguei" no app vira só uma confirmação. Para terceirizado, o worker pede as corridas com a chave de idempotência de sempre.
+
+O tempo entre **Pronto** e **bipado** entra nos tempos por etapa (1.10) como "espera na expedição".
+
+### 1.6.3 Área de entrega desenhada no mapa
+
+O dono desenha no mapa onde a loja entrega, como nos portais do iFood e da 99 (protótipo em `prototipo/area-entrega.html`, no painel e no app do dono):
+
+- **Zonas de entrega:** polígonos desenhados tocando nos cantos, cada um com **taxa**, **prazo extra** e **pedido mínimo**. Dá para arrastar os pontos depois para ajustar.
+- **Marcar uma rua:** uma linha traçada ao longo da rua vale para as casas dos dois lados (uns 30 m). Serve tanto para liberar uma rua fora da zona quanto para **bloquear** uma rua (sem saída, perigosa, moto não entra).
+- **Áreas bloqueadas:** polígono ou rua onde não entrega, sempre ou só em certos horários (ex.: depois das 22h). Bloqueio sempre ganha da zona de entrega.
+- **Regra do endereço:** o endereço do cliente é geocodificado e conferido no servidor. Se cair em duas zonas, vale a taxa mais barata; se não cair em nenhuma, o cliente vê "não entregamos nesse endereço" e pode retirar no balcão. Há um botão **Testar endereço** para o dono conferir.
+- **Onde vale:** no site e no WhatsApp. No iFood e na 99Food a área é configurada no portal de cada um; o desenho daqui serve de referência para deixar igual.
+- **Técnica:** geometria em PostGIS (`geometry(Polygon/LineString, 4326)`), checagem com `ST_Contains` e `ST_DWithin`. O mapa do painel usa Leaflet com mapa do OpenStreetMap (sem custo por acesso).
+
 ### 1.7 WhatsApp: Chatwoot + API Oficial (e por que tirar o Evolution API)
 
 - O Chatwoot tem caixa de entrada nativa para **WhatsApp Cloud API**. O número oficial fica conectado direto nele.
@@ -682,7 +704,7 @@ Convenções: chaves primárias `uuid` (v7, ordenável), dinheiro em centavos `b
 | `product_option_groups` | product_id, option_group_id, ordem |
 | `channel_prices` | product_id ou option_id, canal, preço_cents (ex.: preço maior no iFood) |
 | `external_catalog_links` | store_id, canal, entidade (produto/opção), id_interno, id_externo |
-| `delivery_zones` | id, store_id, nome/bairro, tipo (bairro, raio, polígono), geometria, taxa_cents, tempo_estimado |
+| `delivery_zones` | id, store_id, nome, regra (entrega, bloqueada), forma (área, rua), geometria (PostGIS, polígono ou linha), largura_rua_m (padrão 30), taxa_cents, prazo_extra_min, pedido_minimo_cents, cor, horários (opcional, para bloqueio só em certas horas), ativa |
 
 ### 4.3 Clientes unificados
 
@@ -706,7 +728,8 @@ O telefone é a chave principal de unificação. Clientes do iFood muitas vezes 
 | `kitchen_tickets` | id, order_id, praça (chapa, fritadeira, montagem, bebidas), status, impresso_em |
 | `print_jobs` | id, store_id, impressora, tipo (cozinha, via cliente, entrega), conteúdo, status, tentativas |
 | `couriers` | id, store_id, nome, telefone, modelo_pagamento (fixo, diária, por_entrega, misto), valor_cents |
-| `deliveries` | id, order_id, provedor (proprio, terceirizado, ifood_entrega), courier_id, custo_cents, saiu_em, entregue_em, distância_km |
+| `dispatches` | id, store_id, criado_por (user_id), provedor, courier_id, pedidos (via `deliveries.dispatch_id`), dinheiro_a_receber_cents, criado_em |
+| `deliveries` | id, order_id, dispatch_id, provedor (proprio, terceirizado, ifood_entrega), courier_id, custo_cents, saiu_em, entregue_em, distância_km |
 | `courier_locations` | id, delivery_id, courier_id, lat, lng, precisão_m, velocidade, bateria, registrado_em (guardado por 30 dias; a última posição também fica no Redis) |
 | `courier_settlements` | id, courier_id, período, entregas, valor_total_cents, pago_em, financial_entry_id |
 
