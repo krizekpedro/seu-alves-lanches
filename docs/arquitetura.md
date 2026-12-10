@@ -204,7 +204,26 @@ Cada pedido de entrega pode sair com o **motoboy próprio**, o **iFood Entrega**
 
 ### 1.7.1 Agente de IA treinável no WhatsApp
 
-**O que ele faz:** atende 24 h no número oficial, tira dúvidas (horário, bairros e taxa, ingredientes, adicionais, promoções do dia), sugere itens, monta o carrinho e manda o **link de checkout já preenchido** (pagamento e endereço são confirmados no cardápio digital, nunca "de boca" no chat). Também responde "cadê meu pedido?" com o status real.
+**Três camadas, nesta ordem (decisão do Krizek, 10/12/2026):**
+
+| Camada | Quem responde | Quando | Custo de IA |
+|---|---|---|---|
+| **1. Robô automático** | mensagens fixas com **botões e listas** do WhatsApp | toda conversa começa aqui: boas-vindas e menu (Fazer pedido, Ver cardápio, Status do meu pedido, Horário e entrega, **Falar com atendente**) | nenhum |
+| **2. Atendente IA treinada** | o agente de IA, com o jeito de falar do Seu Alves | cliente toca em **"Falar com atendente"** ou em **"Fazer pedido"**, ou escreve algo que o robô não entende | por uso |
+| **3. Humano (reserva)** | equipe no Chatwoot | só quando a IA não deve resolver: reclamação, problema de pagamento, cliente insiste em falar com uma pessoa | nenhum |
+
+- O robô da camada 1 é um fluxo simples no nosso código (sem Typebot). Perguntas fixas, como horário, área de entrega e status do pedido, ele responde sozinho com dados do Core, sem gastar IA.
+- Para o cliente, a IA se apresenta como atendente do Seu Alves. Ela não finge ser uma pessoa: se o cliente perguntar, diz que é a assistente virtual da casa.
+
+**O que a IA faz:** lê o que o cliente escreve no WhatsApp, tira dúvidas (ingredientes, adicionais, promoções do dia), sugere itens e **faz o pedido dentro do próprio chat**, sem mandar o cliente para outro lugar:
+1. Entende o pedido em texto livre ("2 x-tudo sem cebola e uma coca 2 litros") e confere cada item e adicional com o cardápio do sistema.
+2. Pergunta só o que falta: tamanho, ponto da carne, adicional obrigatório.
+3. Endereço: usa o último endereço do cliente ("entrego na Rua X, 120?") ou pede um novo e consulta a taxa e o tempo de entrega. Também oferece retirada no balcão.
+4. Pagamento: **Pix** (o sistema gera a cobrança e a IA envia o copia e cola; o pedido só vai para a cozinha quando o banco confirma), **dinheiro** (pergunta o troco) ou **cartão na entrega** (avisa o motoboy para levar a maquininha).
+5. Manda o **resumo final** com itens, adicionais, taxa, total e forma de pagamento, junto com um botão **"Confirmar pedido"**. Só depois do toque (ou de um "sim") o pedido é criado no Core e aparece no KDS e na impressora, no canal **WhatsApp**.
+6. Depois responde "cadê meu pedido?" com o status real.
+
+O cliente continua podendo usar o link do cardápio, se preferir montar sozinho. A IA oferece os dois caminhos.
 
 **O que ele não faz (regra da Meta e nossa):** desde 15/01/2026 a Meta proíbe assistentes de IA de uso geral na API do WhatsApp. Um atendente que só fala do negócio (cardápio, pedidos, entregas) é permitido. O agente recusa assuntos fora da lanchonete e nunca inventa preço, prazo ou promoção: tudo vem das ferramentas do Core.
 
@@ -214,8 +233,11 @@ Cada pedido de entrega pode sair com o **motoboy próprio**, o **iFood Entrega**
 flowchart LR
   CL[Cliente] --> META[WhatsApp Cloud API] --> CW[Chatwoot]
   CW -- webhook message_created --> CORE[Core: inbound_events + fila]
-  CORE --> AG[assistant: agente de IA]
-  AG -- ferramentas --> CAT[Cardápio, taxas, horários, pedidos]
+  CORE --> BOT[robô: menu com botões]
+  BOT -- Falar com atendente / Fazer pedido --> AG[assistant: atendente IA]
+  BOT -- resposta fixa --> CW
+  AG -- ferramentas --> CAT[Cardápio, taxas, carrinho, Pix, pedidos]
+  CAT -- pedido confirmado --> KDS[KDS + impressão]
   AG -- resposta --> CW
   AG -- passa para humano --> EQ[Atendente no Chatwoot + aviso no app do dono]
 ```
@@ -243,26 +265,40 @@ flowchart LR
 | `buscar_cardapio` | itens, adicionais, preço do canal e disponibilidade agora |
 | `consultar_entrega` | bairro/CEP → atende? taxa? tempo estimado? |
 | `loja_aberta` | horário e pausas (loja lotada, cozinha parada) |
-| `montar_carrinho` | cria o carrinho e devolve o link de checkout com o cliente já identificado |
+| `carrinho_adicionar` / `carrinho_remover` / `ver_carrinho` | monta o pedido item a item, validando adicionais obrigatórios e preço do canal |
+| `endereco_cliente` | busca os endereços salvos do cliente ou grava um novo (validando a zona de entrega) |
+| `escolher_pagamento` | Pix, dinheiro (com troco) ou cartão na entrega; no Pix, gera a cobrança e devolve o copia e cola |
+| `enviar_resumo` | manda o resumo com o botão "Confirmar pedido" |
+| `criar_pedido` | só funciona depois que o cliente confirmou o resumo; cria o pedido no Core (mesma máquina de estados de todos os canais) |
+| `link_cardapio` | alternativa: devolve o link de checkout com o carrinho já preenchido |
 | `status_pedido` | status real do último pedido (respeitando a regra: "saiu para entrega" só quando o motoboy está chegando) |
 | `historico_cliente` | o que o cliente costuma pedir ("vai o de sempre?") |
 | `passar_para_humano` | transfere a conversa (abaixo) |
 
-**Passagem para humano:**
-1. **Quando:** o cliente pede ("quero falar com alguém"); reclamação ou problema com pedido ou pagamento; pedido fora do padrão (evento, encomenda grande); o agente não tem certeza ou não resolveu em 2 tentativas; cliente irritado. O dono pode acrescentar gatilhos nas Regras.
+**Passagem para humano (camada 3):**
+1. **Quando:** o cliente insiste em falar com uma pessoa depois de já estar com a IA; reclamação ou problema com pedido ou pagamento; pedido fora do padrão (evento, encomenda grande); o agente não tem certeza ou não resolveu em 2 tentativas; cliente irritado. O dono pode acrescentar gatilhos nas Regras.
 2. **Como:** o agente avisa o cliente ("vou chamar a equipe, já te respondem"), abre a conversa no Chatwoot para a equipe "Atendimento", com etiqueta do motivo e um **resumo de 2 linhas** em nota privada. O app do dono e o PDV recebem aviso.
 3. **Enquanto o humano atende**, o agente fica **mudo naquela conversa**. Ele volta quando o atendente resolve a conversa no Chatwoot ou aperta "devolver para o agente".
 4. **Fora do horário**, se não há ninguém, o agente avisa que a equipe responde na abertura e deixa a conversa marcada como pendente.
 
-**Custos mensais estimados (ilustrativo: 1.000 conversas/mês, ~4 respostas por conversa, ~600 pedidos):**
+**Travas de segurança do pedido pela IA:**
+- Preço, taxa e total são sempre calculados pelo Core, nunca pela IA. Se a IA escrever um valor diferente do calculado, vale o do sistema e o resumo é refeito.
+- Nenhum pedido é criado sem a confirmação explícita do cliente no resumo.
+- Item esgotado ou loja fechada bloqueia na ferramenta, não depende da IA "lembrar".
+- Desconto, cortesia e troca de item só com humano (ou se o dono liberar nas Regras).
+- Todo pedido criado pela IA fica marcado (`origem = whatsapp_ia`), para o dono ver quantos pedidos e quanto faturou pelo atendente.
+
+**Custos mensais estimados (ilustrativo: 1.000 conversas/mês, ~600 pedidos, ~60% das conversas chegam à IA):**
 
 | Item | Estimativa |
 |---|---|
-| Mensagens de serviço da Meta | ~4.000 enviadas − 1.000 grátis = 3.000 × R$ 0,035 ≈ **R$ 105** |
+| Mensagens de serviço da Meta (robô + IA, ~8 por conversa com pedido) | ~7.000 enviadas − 1.000 grátis = 6.000 × R$ 0,035 ≈ **R$ 210** |
 | Status do pedido (3 templates por pedido) | 1.800 × R$ 0,035 ≈ **R$ 63** |
-| IA com Claude Haiku 5.5 (mais barato) | **≈ R$ 15 a 40** |
-| IA com Claude Sonnet 5.5 (mais esperto) | **≈ R$ 150 a 300** |
+| IA com Claude Haiku 5.5 (mais barato) | **≈ R$ 20 a 60** |
+| IA com Claude Sonnet 5.5 (mais esperto) | **≈ R$ 300 a 500** |
 | Chatwoot | **R$ 0** (versão comunitária no mesmo servidor) |
+
+**Com o volume real de hoje** (OlaClick, 21 a 27/11/2026: 56 pedidos na semana, ~240 por mês, 25% entrega e 70% retirada): ~350 conversas e ~2.700 mensagens enviadas por mês (robô, IA e avisos de status, que podem ir como mensagem comum dentro da janela de 24 h). Menos as 1.000 grátis, ficam ~1.700 × R$ 0,035 ≈ **R$ 60/mês na Meta**. IA: **≈ R$ 10/mês com Haiku 5.5** ou **≈ R$ 150/mês com Sonnet 5.5**. Acima das 1.000 grátis o custo da Meta cresce na mesma proporção dos pedidos.
 
 O custo da IA depende de quanto texto o agente lê por conversa; o cache de prompt barateia o "treino" que se repete em toda mensagem. O sistema registra o custo real por conversa, para o dono comparar com os pedidos que saíram do agente e escolher o modelo.
 
@@ -869,7 +905,7 @@ Receita bruta (por canal: iFood | Cardápio | WhatsApp | Balcão)
 | `user_invites` | celular, função, token, expira_em, aceito_em |
 | `assistant_versions` | id, store_id, versão, tom_de_voz, regras, promoções, modelo_ia, publicado_por, publicado_em, ativo |
 | `assistant_knowledge` | id, store_id, tipo (resposta_pronta, exemplo, correção), pergunta, resposta, origem (conversa), ativo |
-| `assistant_conversations` | id, store_id, customer_id, chatwoot_conversation_id, modo (agente, humano, pausado), versão_usada, tokens_entrada, tokens_saída, custo_ia, mensagens_enviadas, order_id (se virou pedido) |
+| `assistant_conversations` | id, store_id, customer_id, chatwoot_conversation_id, modo (robô, agente, humano, pausado), carrinho_id, versão_usada, tokens_entrada, tokens_saída, custo_ia, mensagens_enviadas, order_id (se virou pedido) |
 | `assistant_handoffs` | id, conversation_id, motivo (pedido_cliente, reclamação, incerteza, fora_padrão, regra_dono), resumo, assumido_por, assumido_em, devolvido_em |
 | `sync_cursors` | provedor, store_id, cursor, atualizado_em |
 | `fiscal_documents` | id, order_id, tipo (NFC-e), chave, status, xml, danfe_url, protocolo |
@@ -956,7 +992,7 @@ A ideia é rodar o sistema novo **em paralelo** à OlaClick, assumindo um canal 
 ### Fase 2 — Cardápio próprio + WhatsApp (3 semanas)
 - Novo cardápio digital ligado ao Core (pedido entra direto no KDS) com Pix dinâmico.
 - Chatwoot + WhatsApp Cloud API, resposta automática com link do cardápio, mensagens de status.
-- Agente de IA treinável (seção 1.7.1): tela de treino no app do dono, simulador, ferramentas do cardápio e passagem para humano. Liga primeiro só fora do horário de pico, depois o dia todo.
+- Robô com menu de botões + atendente IA treinável que faz o pedido no chat (seção 1.7.1): tela de treino no app do dono, simulador, ferramentas de carrinho, endereço e Pix, e passagem para humano. Liga primeiro só fora do horário de pico, depois o dia todo.
 - Dashboard App no Chatwoot para o atendente lançar pedidos.
 - Página de acompanhamento do pedido para o cliente e avaliação depois da entrega.
 - **Marco:** pedidos de WhatsApp e cardápio saem da OlaClick para o sistema novo.
