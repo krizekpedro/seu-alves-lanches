@@ -3,6 +3,7 @@
 Sistema próprio do Seu Alves Lanches para unir atendimento, pedidos de todos os canais (iFood, cardápio próprio, WhatsApp e balcão), cozinha, estoque e financeiro.
 
 - **Plano de arquitetura:** [`docs/arquitetura.md`](docs/arquitetura.md)
+- **Produto para várias lojas:** [`docs/multi-loja.md`](docs/multi-loja.md)
 - **Cardápio digital atual (estático):** [`index.html`](index.html), publicado pelo GitHub Pages. Continua funcionando enquanto o sistema novo é construído.
 
 ## Estrutura

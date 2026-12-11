@@ -12,17 +12,190 @@ datasource db {
 
 // ---------- Organização e acesso ----------
 
+// Organization = tenant = cliente pagante da plataforma (ex.: Seu Alves Lanches).
+// Tudo que é de negócio pertence a uma organização, direto ou via store.
 model Organization {
-  id              String     @id @default(uuid()) @db.Uuid
-  name            String
-  cnpj            String?
-  taxRegime       TaxRegime  @default(MEI) @map("tax_regime")
-  createdAt       DateTime   @default(now()) @map("created_at")
-  updatedAt       DateTime   @updatedAt @map("updated_at")
-  stores          Store[]
-  customers       Customer[]
+  id             String                  @id @default(uuid()) @db.Uuid
+  name           String
+  slug           String                  @unique // subdomínio: <slug>.<domínio da plataforma>
+  cnpj           String?
+  taxRegime      TaxRegime               @default(MEI) @map("tax_regime")
+  status         TenantStatus            @default(TRIAL)
+  onboardingStep String?                 @map("onboarding_step") // null = concluído
+  createdAt      DateTime                @default(now()) @map("created_at")
+  updatedAt      DateTime                @updatedAt @map("updated_at")
+  stores         Store[]
+  customers      Customer[]
+  brandThemes    BrandTheme[]
+  domains        TenantDomain[]
+  subscription   Subscription?
+  credentials    IntegrationCredential[]
+  agencyAccesses AgencyAccess[]
 
   @@map("organizations")
+}
+
+enum TenantStatus {
+  TRIAL
+  ATIVA
+  INADIMPLENTE // avisos; tudo funciona
+  SOMENTE_LEITURA // painel abre, pedidos em andamento terminam, novos pedidos param
+  SUSPENSA
+  CANCELADA
+}
+
+// ---------- Plataforma (SaaS): marca, domínios, assinatura, credenciais ----------
+
+// Marca do cliente. Várias versões: o dono edita um RASCUNHO e publica;
+// a PUBLICADA é a que o cardápio e as telas usam. Dá para voltar a uma anterior.
+model BrandTheme {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  status         BrandStatus  @default(RASCUNHO)
+  version        Int
+  presetKey      String?      @map("preset_key") // modelo de partida (ex.: seu-alves)
+  input          Json // BrandInput (packages/shared/src/theme.ts): cores, fontes, raio
+  displayName    String       @map("display_name") // nome que aparece para o cliente final
+  tagline        String?
+  logoUrl        String?      @map("logo_url")
+  logoSquareUrl  String?      @map("logo_square_url") // ícone do app (PWA) e favicon
+  logoMonoUrl    String?      @map("logo_mono_url") // versão preto e branco para a impressora
+  bannerUrl      String?      @map("banner_url")
+  socialLinks    Json         @default("{}") @map("social_links")
+  editedByAgency Boolean      @default(false) @map("edited_by_agency")
+  createdById    String?      @map("created_by_id") @db.Uuid
+  createdAt      DateTime     @default(now()) @map("created_at")
+  publishedAt    DateTime?    @map("published_at")
+
+  @@unique([organizationId, version])
+  @@index([organizationId, status])
+  @@map("brand_themes")
+}
+
+enum BrandStatus {
+  RASCUNHO
+  PUBLICADA
+  ARQUIVADA
+}
+
+model TenantDomain {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  hostname       String       @unique // seualves.<plataforma>.com.br ou pedidos.seualves.com.br
+  kind           DomainKind
+  primary        Boolean      @default(false)
+  verifyToken    String?      @map("verify_token") // registro TXT para provar que o domínio é do cliente
+  verifiedAt     DateTime?    @map("verified_at")
+  tlsStatus      String       @default("pendente") @map("tls_status")
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  @@map("tenant_domains")
+}
+
+enum DomainKind {
+  SUBDOMINIO
+  PROPRIO
+}
+
+model Plan {
+  id            String         @id @default(uuid()) @db.Uuid
+  key           String         @unique // essencial, completo, rede
+  name          String
+  priceCents    Int            @map("price_cents")
+  setupCents    Int            @default(0) @map("setup_cents") // personalização feita por nós
+  limits        Json           @default("{}") // { lojas, usuarios, mensagensIa }
+  features      Json           @default("{}") // { whatsappIa, dominioProprio, marketplaces }
+  active        Boolean        @default(true)
+  subscriptions Subscription[]
+
+  @@map("plans")
+}
+
+model Subscription {
+  id               String             @id @default(uuid()) @db.Uuid
+  organizationId   String             @unique @map("organization_id") @db.Uuid
+  organization     Organization       @relation(fields: [organizationId], references: [id])
+  planId           String             @map("plan_id") @db.Uuid
+  plan             Plan               @relation(fields: [planId], references: [id])
+  status           SubscriptionStatus @default(TRIAL)
+  gateway          String // adaptador de cobrança: asaas, pagarme, manual
+  externalId       String?            @map("external_id")
+  trialEndsAt      DateTime?          @map("trial_ends_at")
+  currentPeriodEnd DateTime?          @map("current_period_end")
+  setupGift        Boolean            @default(false) @map("setup_gift") // personalização de brinde
+  discountCents    Int                @default(0) @map("discount_cents")
+  note             String? // anotação interna (ex.: "brinde: personalização pronta")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+  invoices         PlatformInvoice[]
+
+  @@map("subscriptions")
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ATIVA
+  ATRASADA
+  CANCELADA
+}
+
+model PlatformInvoice {
+  id             String       @id @default(uuid()) @db.Uuid
+  subscriptionId String       @map("subscription_id") @db.Uuid
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+  amountCents    Int          @map("amount_cents")
+  dueDate        DateTime     @map("due_date") @db.Date
+  paidAt         DateTime?    @map("paid_at")
+  status         String       @default("aberta") // aberta, paga, vencida, cancelada
+  externalId     String?      @unique @map("external_id")
+  paymentUrl     String?      @map("payment_url")
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  @@map("platform_invoices")
+}
+
+// Credenciais de cada cliente (WhatsApp, 99Food, iFood, banco, gateway).
+// Guardadas cifradas (envelope: chave por registro, cifrada pela chave mestra
+// que fica fora do banco). A tela nunca mostra o segredo de volta, só a dica.
+model IntegrationCredential {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  storeId        String?      @map("store_id") @db.Uuid // null = vale para a organização toda
+  provider       String // whatsapp, food99, ifood, banco_inter, asaas...
+  label          String?
+  ciphertext     Bytes
+  keyVersion     Int          @map("key_version")
+  hint           String? // ex.: "…4821" ou "+55 21 9••••-1234"
+  status         String       @default("ativa") // ativa, expirada, com_erro, revogada
+  expiresAt      DateTime?    @map("expires_at")
+  lastUsedAt     DateTime?    @map("last_used_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  rotatedAt      DateTime?    @map("rotated_at")
+
+  @@unique([organizationId, storeId, provider])
+  @@map("integration_credentials")
+}
+
+// Acesso da equipe da plataforma (modo agência / suporte) a um cliente.
+// Sempre com prazo, motivo e registro em audit_log; o dono vê e pode revogar.
+model AgencyAccess {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  userId         String       @map("user_id") @db.Uuid
+  user           User         @relation(fields: [userId], references: [id])
+  kind           String // montagem (antes da entrega), suporte
+  reason         String
+  startsAt       DateTime     @default(now()) @map("starts_at")
+  expiresAt      DateTime     @map("expires_at")
+  revokedAt      DateTime?    @map("revoked_at")
+  grantedById    String?      @map("granted_by_id") @db.Uuid // dono que aprovou (null na montagem inicial)
+
+  @@index([organizationId, expiresAt])
+  @@map("agency_accesses")
 }
 
 enum TaxRegime {
@@ -56,19 +229,29 @@ model Store {
 }
 
 model User {
-  id           String        @id @default(uuid()) @db.Uuid
+  id           String         @id @default(uuid()) @db.Uuid
   name         String
-  email        String?       @unique
-  phone        String?       @unique
-  passwordHash String?       @map("password_hash")
-  pinHash      String?       @map("pin_hash")
-  active       Boolean       @default(true)
-  createdAt    DateTime      @default(now()) @map("created_at")
-  updatedAt    DateTime      @updatedAt @map("updated_at")
+  email        String?        @unique
+  phone        String?        @unique
+  passwordHash String?        @map("password_hash")
+  pinHash      String?        @map("pin_hash")
+  active       Boolean        @default(true)
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
   stores       StoreUser[]
   sessions     UserSession[]
+  platformRole PlatformRole   @default(NENHUM) @map("platform_role")
+  agencyAccess AgencyAccess[]
 
   @@map("users")
+}
+
+// Papel na plataforma (equipe do Krizek). NENHUM para todos os usuários das lojas.
+enum PlatformRole {
+  NENHUM
+  ADMIN // dono da plataforma: clientes, planos, cobrança
+  AGENCIA // monta a personalização de clientes com acesso concedido
+  SUPORTE // vê, com acesso concedido e prazo, para ajudar
 }
 
 enum Role {
@@ -456,15 +639,17 @@ model OutboxEvent {
 }
 
 model AuditLog {
-  id      String   @id @default(uuid()) @db.Uuid
-  storeId String?  @map("store_id") @db.Uuid
-  userId  String?  @map("user_id") @db.Uuid
-  action  String
-  entity  String
-  entityId String? @map("entity_id")
-  before  Json?
-  after   Json?
-  at      DateTime @default(now())
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String?  @map("organization_id") @db.Uuid
+  viaAgency      Boolean  @default(false) @map("via_agency") // ação feita pela equipe da plataforma
+  storeId        String?  @map("store_id") @db.Uuid
+  userId         String?  @map("user_id") @db.Uuid
+  action         String
+  entity         String
+  entityId       String?  @map("entity_id")
+  before         Json?
+  after          Json?
+  at             DateTime @default(now())
 
   @@map("audit_log")
 }

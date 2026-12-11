@@ -11,6 +11,7 @@ import vm from 'node:vm';
 import bcrypt from 'bcryptjs';
 import { PrismaClient, OrderType } from '@prisma/client';
 import { mapOlaclickMenu, type OlaCardapio } from '../../shared/src/olaclick';
+import { BRAND_PRESETS } from '../../shared/src/theme';
 
 const prisma = new PrismaClient();
 
@@ -49,8 +50,19 @@ async function main() {
     return;
   }
 
-  const org = await prisma.organization.create({ data: { name: 'Seu Alves Lanches', taxRegime: 'MEI' } });
+  const org = await prisma.organization.create({ data: { name: 'Seu Alves Lanches', slug: 'seu-alves', taxRegime: 'MEI', status: 'ATIVA' } });
   const store = await prisma.store.create({ data: { organizationId: org.id, name: 'Vila Kosmos' } });
+
+  // Primeiro cliente: marca já pronta (a personalização de brinde feita pela plataforma).
+  await prisma.brandTheme.create({
+    data: {
+      organizationId: org.id, status: 'PUBLICADA', version: 1, presetKey: 'seu-alves',
+      input: BRAND_PRESETS['seu-alves']!.input, displayName: 'Seu Alves Lanches', tagline: 'Vila Kosmos · Rio de Janeiro',
+      logoUrl: '/assets/img/logo.webp', logoSquareUrl: '/assets/img/logo.webp', bannerUrl: '/assets/img/banner.webp',
+      editedByAgency: true, publishedAt: new Date(),
+    },
+  });
+  await prisma.tenantDomain.create({ data: { organizationId: org.id, hostname: 'seu-alves.localhost', kind: 'SUBDOMINIO', primary: true, verifiedAt: new Date() } });
 
   const owner = await prisma.user.create({
     data: { name: 'Dono', email: ownerEmail, passwordHash: await bcrypt.hash(ownerPassword, 12) },
