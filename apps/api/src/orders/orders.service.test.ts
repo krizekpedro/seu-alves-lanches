@@ -18,7 +18,7 @@ run('OrdersService (integração)', () => {
   let optionId: string;
 
   beforeAll(async () => {
-    const org = await prisma.organization.create({ data: { name: 'Teste' } });
+    const org = await prisma.organization.create({ data: { name: 'Teste', slug: `teste-${Date.now()}` } });
     const store = await prisma.store.create({ data: { organizationId: org.id, name: 'Loja teste' } });
     storeId = store.id;
     const cat = await prisma.category.create({ data: { storeId, name: 'Hambúrgueres' } });
